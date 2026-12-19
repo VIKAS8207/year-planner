@@ -38,7 +38,7 @@ function CategoryEditor({ apps, overrides, onSaved }) {
   return (
     <Card title="App categories">
       <p className="muted small">Deep work is Dev + Writing; Comms and Social count against it.</p>
-      <table><tbody>{apps.map((a) => (
+      <table><caption className="sr-only">App categories</caption><thead><tr><th scope="col">App</th><th scope="col">Hours</th><th scope="col">Category</th></tr></thead><tbody>{apps.map((a) => (
         <tr key={a.app}><td>{a.app}</td><td>{a.hours} h</td><td><Select value={a.category} onChange={(e) => set(a.app, e.target.value)} aria-label={`Category for ${a.app}`}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select></td></tr>
       ))}</tbody></table>
     </Card>

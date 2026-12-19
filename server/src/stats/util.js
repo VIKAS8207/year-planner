@@ -1,4 +1,5 @@
 // Small helpers shared by the music, search and usage stats.
+export const pad2 = (n) => String(n).padStart(2, '0');
 export const r1 = (n) => Math.round(n * 10) / 10;
 export const hours = (ms) => ms / 36e5;
 export const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);

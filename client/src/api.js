@@ -27,6 +27,7 @@ export const fmtDay = (d) => new Date(d).toLocaleDateString('en', { weekday: 'lo
 export const fmtTime = (d) => new Date(d).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
 
 export const isoDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const tomorrowNineAm = (now = new Date()) => { const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; };
 export const photoUrl = (id, kind = 'thumb') => `/api/photos/${id}/${kind}`;
 
 // Saves a fetched file through the browser (used for .ics exports).

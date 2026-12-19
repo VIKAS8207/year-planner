@@ -23,6 +23,8 @@ export function parseFaces(text, validIds) {
   return out;
 }
 
+const REQUEST_TIMEOUT_MS = 60_000;
+
 // images: [{ id, data: Buffer (JPEG) }], at most BATCH_SIZE. Returns Map(id -> faces[]).
 export async function detectFaces({ apiKey, model, images, fetchImpl = fetch }) {
   if (!apiKey) throw Object.assign(new Error('No Gemini API key. Add one in Settings (or set GEMINI_API_KEY).'), { status: 400 });
@@ -32,6 +34,7 @@ export async function detectFaces({ apiKey, model, images, fetchImpl = fetch }) 
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(`Gemini returned ${res.status}: ${body.error?.message || 'request failed'}`), { status: 502 });

@@ -54,7 +54,7 @@ export default function Welcome() {
   return (
     <>
       <PageHeader title="Welcome" sub={`Step ${step + 1} of ${STEPS.length}: ${title}`}><button className="ghost" onClick={finish}>Skip setup</button></PageHeader>
-      <div className="bar" aria-hidden><i style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
+      <div className="bar" role="progressbar" aria-label="Setup progress" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}><i style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
       <Card title={title}>
         <Banner kind="info"><LockIcon aria-hidden="true" size={16} /> {privacy}</Banner>
         {body()}

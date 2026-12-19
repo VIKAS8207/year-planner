@@ -1,11 +1,11 @@
 import express from 'express';
-import { Entry, CalEvent, Reflection, ChatMsg, Listening, SearchQuery, UsageSession, Photo, Person, FaceTag, Birthday, Reminder, PhotoFolder } from '../models.js';
+import { Entry, CalEvent, Reflection, ChatMsg, Listening, SearchQuery, UsageSession, Photo, Person, FaceTag, Birthday, Reminder, PhotoFolder, Plan } from '../models.js';
 import { getSettings, publicSettings, saveSettings } from '../settings.js';
 import { makeRedactor } from '../ai/redact.js';
-import { selectEvidence, evidenceText } from '../ai/retrieve.js';
+import { evidenceText } from '../ai/retrieve.js';
 
 const PREVIEW_SCAN = { entries: 1000, events: 300 };
-const EXPORTED = { entries: Entry, events: CalEvent, reflections: Reflection, chat: ChatMsg, listening: Listening, searches: SearchQuery, usage: UsageSession, photos: Photo, people: Person, faceTags: FaceTag, birthdays: Birthday, reminders: Reminder, photoFolders: PhotoFolder };
+const EXPORTED = { entries: Entry, events: CalEvent, reflections: Reflection, chat: ChatMsg, listening: Listening, searches: SearchQuery, usage: UsageSession, photos: Photo, people: Person, faceTags: FaceTag, birthdays: Birthday, reminders: Reminder, photoFolders: PhotoFolder, plans: Plan };
 
 export function settingsRoutes(ctx) {
   const r = express.Router();

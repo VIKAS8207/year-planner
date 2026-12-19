@@ -17,10 +17,13 @@ const utc = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 export function fold(line) {
   const out = [];
   let current = '';
+  let currentBytes = 0;
   for (const ch of line) {
+    const chBytes = Buffer.byteLength(ch);
     const limit = out.length ? MAX_OCTETS - 1 : MAX_OCTETS;
-    if (Buffer.byteLength(current + ch) > limit) { out.push(current); current = ''; }
+    if (currentBytes + chBytes > limit) { out.push(current); current = ''; currentBytes = 0; }
     current += ch;
+    currentBytes += chBytes;
   }
   out.push(current);
   return out.map((l, i) => (i ? ` ${l}` : l)).join(CRLF);

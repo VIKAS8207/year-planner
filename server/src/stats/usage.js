@@ -11,18 +11,27 @@ export const DEFAULT_CATEGORIES = {
 const DEEP = new Set(['Dev', 'Writing']);
 const SHALLOW = new Set(['Comms', 'Social']);
 
-export const categoryOf = (app, overrides = {}) => ({ ...DEFAULT_CATEGORIES, ...overrides })[app.toLowerCase()] || 'Other';
+export const categoryOf = (app, overrides = {}) => {
+  const key = app.toLowerCase();
+  if (Object.hasOwn(overrides, key)) return overrides[key];
+  return Object.hasOwn(DEFAULT_CATEGORIES, key) ? DEFAULT_CATEGORIES[key] : 'Other';
+};
 
 const sessionHours = (s) => hours(s.end - s.start);
 
 // sessions: UsageSession docs in the period. Honest about gaps: coverage = days with any samples / days in span.
 export function usageStats(sessions, { overrides = {}, prev = [], from, to } = {}) {
+  const categories = Object.keys(overrides).length ? { ...DEFAULT_CATEGORIES, ...overrides } : DEFAULT_CATEGORIES;
+  const resolveCategory = (app) => {
+    const k = app.toLowerCase();
+    return Object.hasOwn(categories, k) ? categories[k] : 'Other';
+  };
   const byApp = new Map(), byCategory = new Map(), monthly = Array.from({ length: 12 }, () => ({ deep: 0, shallow: 0 }));
   const byHour = new Array(24).fill(0);
   const heat = emptyMatrix();
   const days = new Set();
   for (const s of sessions) {
-    const h = sessionHours(s), cat = categoryOf(s.app, overrides);
+    const h = sessionHours(s), cat = resolveCategory(s.app);
     byApp.set(s.app, (byApp.get(s.app) || 0) + h);
     byCategory.set(cat, (byCategory.get(cat) || 0) + h);
     byHour[s.start.getHours()] += h;
@@ -41,7 +50,7 @@ export function usageStats(sessions, { overrides = {}, prev = [], from, to } = {
     trackedDays: days.size,
     coveragePct: Math.min(100, Math.round((days.size / spanDays) * 100)),
     deepWorkRatio: deep + shallow ? Math.round((deep / (deep + shallow)) * 100) : null,
-    topApps: [...byApp].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([app, h]) => ({ app, hours: r1(h), category: categoryOf(app, overrides) })),
+    topApps: [...byApp].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([app, h]) => ({ app, hours: r1(h), category: resolveCategory(app) })),
     byCategory: [...byCategory].sort((a, b) => b[1] - a[1]).map(([category, h]) => ({ category, hours: r1(h) })),
     byHour: byHour.map(r1),
     heat: heat.map((row) => row.map(r1)),

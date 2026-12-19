@@ -17,9 +17,20 @@ async function clusterPerson(cluster, label) {
 
 // Store Gemini's faces for one photo. Tags start unconfirmed: the user is the source of truth.
 export async function recordFaces(photo, faces, clusterPrefix) {
-  for (const { label, box } of faces) {
-    const person = isUnknown(label) ? await clusterPerson(`${clusterPrefix}:${label.toLowerCase()}`, label) : await findOrCreatePerson(label);
-    await FaceTag.create({ photo: photo._id, person: person._id, source: 'gemini', confirmed: false, box });
+  if (faces.length) {
+    const personCache = new Map();
+    const docs = [];
+    for (const { label, box } of faces) {
+      const unknown = isUnknown(label);
+      const cacheKey = unknown ? `cluster:${clusterPrefix}:${label.toLowerCase()}` : `name:${normalizeName(label)}`;
+      let person = personCache.get(cacheKey);
+      if (!person) {
+        person = unknown ? await clusterPerson(`${clusterPrefix}:${label.toLowerCase()}`, label) : await findOrCreatePerson(label);
+        personCache.set(cacheKey, person);
+      }
+      docs.push({ photo: photo._id, person: person._id, source: 'gemini', confirmed: false, box });
+    }
+    await FaceTag.insertMany(docs);
   }
   await Photo.updateOne({ _id: photo._id }, { taggedAt: new Date() });
 }

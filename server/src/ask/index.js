@@ -6,8 +6,8 @@ import { generatePlan } from '../plans/generate.js';
 const rangeOut = (r) => r && { from: r.from.toISOString(), to: r.to.toISOString(), label: r.label };
 
 // The Ask pipeline. Retrieval is local and key-free; only `answer` and `plan` call the provider you chose.
-export async function runAsk({ text, now = new Date(), provider, settings }) {
-  const parsed = parseAsk(text, now);
+export async function runAsk({ text, now = new Date(), provider, settings, parsed: preParsed }) {
+  const parsed = preParsed || parseAsk(text, now);
   if (!parsed.text) throw Object.assign(new Error('Type a question first.'), { status: 400 });
   const query = { text: parsed.text, mode: parsed.mode, sources: parsed.sources, query: parsed.query, range: rangeOut(parsed.range), compare: parsed.compare && { a: rangeOut(parsed.compare.a), b: rangeOut(parsed.compare.b) } };
 

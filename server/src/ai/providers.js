@@ -1,10 +1,17 @@
 // Pluggable LLM engine. complete(messages, {json}) -> string.
 const fail = (message, status = 502) => Object.assign(new Error(message), { status });
 
+const REQUEST_TIMEOUT_MS = 60_000;
+
 async function post(url, headers, body, label) {
   let res;
   try {
-    res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
   } catch (e) {
     throw fail(`Could not reach ${label} (${e.cause?.code || e.message}).`);
   }

@@ -12,20 +12,24 @@ export function useReminderNotifier() {
   useEffect(() => {
     let live = true;
     const check = async () => {
+      if (document.hidden) return;
       try {
         const { due, overdueCount } = await api.get('/reminders/due');
         if (!live) return;
         setOverdue(overdueCount);
+        if (!due.length) return;
         for (const r of due) {
           toast(`Reminder: ${r.text}`, 'info');
           if ('Notification' in window && Notification.permission === 'granted') new Notification('YearReflector', { body: r.text });
-          await api.patch(`/reminders/${r._id}`, { notified: true });
         }
+        await Promise.all(due.map((r) => api.patch(`/reminders/${r._id}`, { notified: true })));
       } catch { /* the server may be restarting; try again next tick */ }
     };
+    const onVisibility = () => { if (!document.hidden) check(); };
     check();
     const timer = setInterval(check, POLL_MS);
-    return () => { live = false; clearInterval(timer); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => { live = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); };
   }, [toast]);
   return overdue;
 }

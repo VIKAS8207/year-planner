@@ -3,7 +3,7 @@ import { Entry, CalEvent, Reflection } from '../models.js';
 import { generateReflection, resolvePeriod } from '../ai/reflect.js';
 import { startJob, getJob } from '../ai/jobs.js';
 import { extractRefs } from '../ai/validate.js';
-import { bad, pickProvider, assertCanGenerate } from './util.js';
+import { bad, pickProvider, assertCanGenerate, isObjectId } from './util.js';
 
 export function reflectionRoutes(ctx) {
   const r = express.Router();
@@ -26,7 +26,8 @@ export function reflectionRoutes(ctx) {
   r.get('/reflections', async (_req, res) => res.json(await Reflection.find({}, '-contentMd -stats').sort({ createdAt: -1 }).lean()));
 
   r.get('/reflections/:id', async (req, res) => {
-    const doc = await Reflection.findById(req.params.id).lean().catch(() => null);
+    if (!isObjectId(req.params.id)) throw bad('Reflection not found', 404);
+    const doc = await Reflection.findById(req.params.id).lean();
     if (!doc) throw bad('Reflection not found', 404);
     const refs = [...extractRefs(doc.contentMd)].filter((x) => x !== 'S');
     const [entries, events] = await Promise.all([Entry.find({ ref: { $in: refs } }).lean(), CalEvent.find({ ref: { $in: refs } }).lean()]);
@@ -34,7 +35,11 @@ export function reflectionRoutes(ctx) {
     res.json({ ...doc, citations });
   });
 
-  r.delete('/reflections/:id', async (req, res) => { await Reflection.deleteOne({ _id: req.params.id }); res.json({ ok: true }); });
+  r.delete('/reflections/:id', async (req, res) => {
+    if (!isObjectId(req.params.id)) throw bad('Reflection not found', 404);
+    await Reflection.deleteOne({ _id: req.params.id });
+    res.json({ ok: true });
+  });
 
   return r;
 }

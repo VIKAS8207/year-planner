@@ -69,7 +69,7 @@ function Birthdays({ birthdays }) {
           <div className="card" key={b._id}>
             <b>{b.personName}</b>
             <div className="muted small">{b.inDays === 0 ? 'Today' : b.inDays === 1 ? 'Tomorrow' : `In ${b.inDays} days`}</div>
-            {b.album.length > 0 && <div className="strip">{b.album.slice(0, 3).map((p) => <img key={p._id} src={photoUrl(p._id)} alt="" height="56" />)}</div>}
+            {b.album.length > 0 && <div className="strip">{b.album.slice(0, 3).map((p) => <img key={p._id} src={photoUrl(p._id)} alt={`Photo from ${b.personName}'s birthday`} height="56" />)}</div>}
             {b.album.length > 0 && <div className="muted small">last year's photos</div>}
           </div>
         ))}
@@ -118,7 +118,7 @@ export default function Home() {
       <h2>Your {year}</h2>
       <YearOverview year={year} />
       <DarkBanner title="Turn your year into" accent="an honest reflection" sub="Every sentence is footnoted to a real entry, event or stat, or it is removed.">
-        <Link to="/reflections"><button>Generate a reflection</button></Link>
+        <Link className="btn" to="/reflections">Generate a reflection</Link>
       </DarkBanner>
     </>
   );

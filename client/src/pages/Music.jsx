@@ -12,16 +12,15 @@ export default function Music() {
   const filter = useRangeFilter();
   const period = filter.range?.label ?? year; // what the headline numbers are about
   const state = useAsync(async () => {
-    if (filter.range) return { s: (await api.get(`/music/stats?${filter.query}`)).stats, prev: { hours: 0, byMonth: Array(12).fill(0) } }; // a custom window has no year-on-year chart
-    const [cur, prev] = await Promise.all([api.get(`/music/stats?year=${year}`), api.get(`/music/stats?year=${year - 1}`)]);
-    return { s: cur.stats, prev: prev.stats };
+    const res = await api.get(`/music/stats?${filter.query || `year=${year}`}`);
+    return { s: res.stats, prev: res.prev || { hours: 0, byMonth: Array(12).fill(0) } };
   }, [year, filter.query]);
 
   return (
     <>
       <PageHeader title="Music" sub="Your Spotify listening history. Imported files only; nothing is sent anywhere.">{filter.range ? <FilterChip label={filter.range.label} onClear={filter.clear} /> : <YearSelect year={year} onChange={setYear} />}</PageHeader>
       <Async state={state} isEmpty={({ s }) => !s.plays}
-        empty={<EmptyState title={`No listening data for ${period}`} action={<Link to="/import"><button>Import a Spotify export</button></Link>}>Request “Extended streaming history” in Spotify’s privacy settings, then drop the files into Import.</EmptyState>}>
+        empty={<EmptyState title={`No listening data for ${period}`} action={<Link className="btn primary" to="/import">Import a Spotify export</Link>}>Request “Extended streaming history” in Spotify’s privacy settings, then drop the files into Import.</EmptyState>}>
         {({ s, prev }) => (<>
           <Card><div className="hero"><span className="big">{s.hours.toLocaleString()} h</span> <Delta value={s.deltaPct} /><div className="muted">listened in {period} across {s.plays.toLocaleString()} plays</div></div></Card>
           <div className="grid">
@@ -53,8 +52,8 @@ export default function Music() {
             <Card title="When you listen"><HourHeatmap matrix={s.byHour} /></Card>
           </div>
           <div className="cols">
-            <Card title="Top tracks"><table><thead><tr><th>Track</th><th>Artist</th><th>Plays</th></tr></thead><tbody>{s.topTracks.map((t) => <tr key={`${t.artist}${t.track}`}><td>{t.track}</td><td>{t.artist}</td><td>{t.plays}</td></tr>)}</tbody></table></Card>
-            <Card title="Most skipped"><table><thead><tr><th>Track</th><th>Artist</th><th>Skips</th></tr></thead><tbody>{s.mostSkipped.map((t) => <tr key={`${t.artist}${t.track}`}><td>{t.track}</td><td>{t.artist}</td><td>{t.skips}</td></tr>)}</tbody></table></Card>
+            <Card title="Top tracks"><table><caption className="sr-only">Top tracks in {period}</caption><thead><tr><th scope="col">Track</th><th scope="col">Artist</th><th scope="col">Plays</th></tr></thead><tbody>{s.topTracks.map((t) => <tr key={`${t.artist}${t.track}`}><td>{t.track}</td><td>{t.artist}</td><td>{t.plays}</td></tr>)}</tbody></table></Card>
+            <Card title="Most skipped"><table><caption className="sr-only">Most skipped tracks in {period}</caption><thead><tr><th scope="col">Track</th><th scope="col">Artist</th><th scope="col">Skips</th></tr></thead><tbody>{s.mostSkipped.map((t) => <tr key={`${t.artist}${t.track}`}><td>{t.track}</td><td>{t.artist}</td><td>{t.skips}</td></tr>)}</tbody></table></Card>
           </div>
         </>)}
       </Async>

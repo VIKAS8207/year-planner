@@ -59,7 +59,7 @@ export default function YearOverview({ year }) {
           <div className="cols">
             <Card title="Top themes">{s.themes.words.map((t) => <span className="tag" key={t.word}>{t.word} · {t.count}</span>)}</Card>
             <Card title="Busiest weeks">
-              <table><tbody>{s.calendar.busiestWeeks.map((w) => <tr key={w.week}><td>{w.week}</td><td>{w.hours} h</td></tr>)}</tbody></table>
+              <table><caption className="sr-only">Busiest weeks in {year}</caption><thead><tr><th scope="col">Week</th><th scope="col">Hours</th></tr></thead><tbody>{s.calendar.busiestWeeks.map((w) => <tr key={w.week}><td>{w.week}</td><td>{w.hours} h</td></tr>)}</tbody></table>
               {s.halves.H1 && <p className="muted small">H1 → H2: {s.halves.H1.hours} h → {s.halves.H2.hours} h; late-evening share {s.halves.H1.lateShare}% → {s.halves.H2.lateShare}%</p>}
             </Card>
           </div>

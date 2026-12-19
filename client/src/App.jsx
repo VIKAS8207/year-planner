@@ -6,19 +6,19 @@ import { Skeleton, Wordmark } from './components/ui.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
 import { useReminderNotifier } from './useReminderNotifier.js';
 import Home from './pages/Home.jsx';
-import Memories from './pages/Memories.jsx';
-import Timeline from './pages/Timeline.jsx';
-import Reflections from './pages/Reflections.jsx';
-import Chat from './pages/Chat.jsx';
-import Reminders from './pages/Reminders.jsx';
-import ImportCenter from './pages/ImportCenter.jsx';
-import Settings from './pages/Settings.jsx';
-import Welcome from './pages/Welcome.jsx';
 import Login from './pages/Login.jsx';
 import { AuthProvider, useAuth } from './auth.jsx';
 import { BellIcon } from './components/icons.js';
 
-// The chart pages pull in recharts; load them on demand to keep the first paint small.
+// Load secondary routes (and chart pages pulling in recharts) on demand to keep first paint small.
+const Memories = lazy(() => import('./pages/Memories.jsx'));
+const Timeline = lazy(() => import('./pages/Timeline.jsx'));
+const Reflections = lazy(() => import('./pages/Reflections.jsx'));
+const Chat = lazy(() => import('./pages/Chat.jsx'));
+const Reminders = lazy(() => import('./pages/Reminders.jsx'));
+const ImportCenter = lazy(() => import('./pages/ImportCenter.jsx'));
+const Settings = lazy(() => import('./pages/Settings.jsx'));
+const Welcome = lazy(() => import('./pages/Welcome.jsx'));
 const Music = lazy(() => import('./pages/Music.jsx'));
 const Focus = lazy(() => import('./pages/Focus.jsx'));
 const Searches = lazy(() => import('./pages/Searches.jsx'));
@@ -64,7 +64,7 @@ function Shell() {
         <header className="topbar">
           <button className="ghost palette-btn" aria-keyshortcuts="Control+K Meta+K" onClick={() => setPalette(true)}>Search or jump to… <kbd>⌘K</kbd></button>
           <div className="row"><span className="muted small" title="Signed in (demo)">{user.email}</span><button className="ghost sm" onClick={logout}>Sign out</button>
-          <button className="ghost bell" onClick={() => navigate('/reminders')} aria-label={`Reminders, ${overdue} overdue`}><BellIcon aria-hidden="true" size={18} />{overdue > 0 && <em className="badge">{overdue}</em>}</button></div>
+          <button className="ghost bell" onClick={() => navigate('/reminders')} aria-label={overdue > 0 ? `Reminders, ${overdue} overdue` : 'Reminders'}><BellIcon aria-hidden="true" size={18} />{overdue > 0 && <em className="badge">{overdue}</em>}</button></div>
         </header>
         <main id="main" ref={main} tabIndex={-1}>
           <Suspense fallback={<Skeleton height={120} count={3} />}>

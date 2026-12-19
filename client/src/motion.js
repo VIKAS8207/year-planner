@@ -84,17 +84,29 @@ function wireInteractions() {
 export function startMotion() {
   if (reduced()) return;
   wireInteractions();
-  const scan = (root) => {
-    const found = root.matches?.(ENTER_SELECTOR) ? [root] : [];
-    found.push(...(root.querySelectorAll?.(ENTER_SELECTOR) || []));
-    animateEntering(found);
-    (root.matches?.('.stat .v') ? [root] : root.querySelectorAll?.('.stat .v') || []).forEach(countUp);
+  const scanBatch = (roots) => {
+    const found = new Set();
+    const counters = new Set();
+    for (const root of roots) {
+      if (root.matches?.(ENTER_SELECTOR)) found.add(root);
+      root.querySelectorAll?.(ENTER_SELECTOR).forEach((el) => found.add(el));
+      if (root.matches?.('.stat .v')) counters.add(root);
+      root.querySelectorAll?.('.stat .v').forEach((el) => counters.add(el));
+    }
+    if (found.size) animateEntering([...found]);
+    counters.forEach(countUp);
   };
   let queue = [];
-  const flush = () => { const batch = queue; queue = []; batch.forEach(scan); };
+  let raf = 0;
+  const flush = () => {
+    raf = 0;
+    const batch = queue;
+    queue = [];
+    if (batch.length) scanBatch(batch);
+  };
   new MutationObserver((records) => {
     for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1) queue.push(n);
-    if (queue.length) requestAnimationFrame(flush); // after React has finished painting the batch
+    if (queue.length && !raf) raf = requestAnimationFrame(flush); // batch once per frame after React finishes painting
   }).observe(document.body, { childList: true, subtree: true });
-  scan(document.body);
+  scanBatch([document.body]);
 }

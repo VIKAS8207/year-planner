@@ -1,4 +1,4 @@
-import { pct, deltaPct, isLateNight, topCounts } from './util.js';
+import { pct, deltaPct, isLateNight } from './util.js';
 
 // Keyword buckets. No LLM: a query lands in every topic whose pattern matches.
 export const TOPICS = {
@@ -9,26 +9,44 @@ export const TOPICS = {
   shopping: /\b(buy|amazon|flipkart|discount|offer|deal|review|cheap)\b/i,
   learning: /\b(how to|what is|why does|tutorial|learn|course|meaning of|difference between)\b/i,
 };
+const TOPIC_ENTRIES = Object.entries(TOPICS);
 
 const normalise = (q) => q.toLowerCase().replace(/\s+/g, ' ').trim();
 export const REPEAT_MIN = 3;
 
-// queries: SearchQuery docs for one period; prev: the period before it.
+// queries: SearchQuery docs for one period; prev: the period before it. Single pass over queries.
 export function searchStats(queries, prev = []) {
   const byMonth = new Array(12).fill(0);
   const byHour = new Array(24).fill(0);
-  for (const s of queries) { byMonth[s.ts.getMonth()]++; byHour[s.ts.getHours()]++; }
-  const counted = topCounts(queries, (s) => normalise(s.q), Infinity);
-  const topics = Object.entries(TOPICS)
-    .map(([topic, re]) => ({ topic, count: queries.filter((s) => re.test(s.q)).length }))
-    .filter((t) => t.count).sort((a, b) => b.count - a.count);
+  const queryCounts = new Map();
+  const topicCounts = new Map();
+  let lateNight = 0;
+
+  for (const s of queries) {
+    byMonth[s.ts.getMonth()]++;
+    byHour[s.ts.getHours()]++;
+    if (isLateNight(s.ts)) lateNight++;
+    const key = normalise(s.q);
+    queryCounts.set(key, (queryCounts.get(key) || 0) + 1);
+    for (const [topic, re] of TOPIC_ENTRIES) {
+      if (re.test(s.q)) topicCounts.set(topic, (topicCounts.get(topic) || 0) + 1);
+    }
+  }
+
+  const counted = [...queryCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([q, count]) => ({ q, count }));
+  const topics = [...topicCounts.entries()]
+    .map(([topic, count]) => ({ topic, count }))
+    .sort((a, b) => b.count - a.count);
+
   return {
     total: queries.length,
     deltaPct: deltaPct(queries.length, prev.length),
     uniqueQueries: counted.length,
-    lateNightShare: pct(queries.filter((s) => isLateNight(s.ts)).length, queries.length),
+    lateNightShare: pct(lateNight, queries.length),
     byMonth, byHour, topics,
-    topQueries: counted.slice(0, 10).map(({ key, count }) => ({ q: key, count })),
-    repeated: counted.filter((c) => c.count >= REPEAT_MIN).slice(0, 10).map(({ key, count }) => ({ q: key, count })),
+    topQueries: counted.slice(0, 10),
+    repeated: counted.filter((c) => c.count >= REPEAT_MIN).slice(0, 10),
   };
 }

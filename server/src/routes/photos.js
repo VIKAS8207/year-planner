@@ -9,13 +9,12 @@ import { recognizeFolder, countPending } from '../memories/recognize.js';
 import { faceAvatar } from '../memories/faceCrop.js';
 import { getSettings } from '../settings.js';
 import { startJob } from '../ai/jobs.js';
-import { bad, dateRange } from './util.js';
+import { bad, dateRange, isObjectId } from './util.js';
 import { isSafePhotoFolder } from '../security.js';
 
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|tiff?|avif)$/i;
 
 const PAGE_SIZE = 60;
-const objectId = (id) => /^[a-f0-9]{24}$/i.test(id);
 
 async function photoFilter(q) {
   const { year, month, person, from, to } = q;
@@ -48,8 +47,17 @@ export function photoRoutes(ctx) {
   });
 
   r.get('/photos/folders', async (_req, res) => {
-    const folders = await PhotoFolder.find().lean();
-    res.json(await Promise.all(folders.map(async (f) => ({ ...f, photos: await Photo.countDocuments({ folder: f.path }), pending: await countPending(f.path) }))));
+    const [folders, counts] = await Promise.all([
+      PhotoFolder.find().lean(),
+      Photo.aggregate([
+        { $group: { _id: '$folder', photos: { $sum: 1 }, pending: { $sum: { $cond: [{ $eq: ['$taggedAt', null] }, 1, 0] } } } },
+      ]),
+    ]);
+    const byFolder = new Map(counts.map((c) => [c._id, c]));
+    res.json(folders.map((f) => {
+      const stat = byFolder.get(f.path);
+      return { ...f, photos: stat?.photos || 0, pending: stat?.pending || 0 };
+    }));
   });
 
   // Consent can only be revoked here; it is granted through the Recognize dialog.
@@ -108,7 +116,7 @@ export function photoRoutes(ctx) {
   });
   // The face the user sees when naming someone: the best-confirmed tagged box, cropped from the local thumbnail.
   r.get('/people/:id/face', async (req, res) => {
-    if (!objectId(req.params.id)) throw bad('Person not found', 404);
+    if (!isObjectId(req.params.id)) throw bad('Person not found', 404);
     const tag = await FaceTag.findOne({ person: req.params.id }).sort({ confirmed: -1, source: 1 }).populate('photo', 'hash').lean();
     if (!tag?.photo) throw bad('No photo for this person', 404);
     res.set('Cache-Control', 'private, max-age=300').type('image/jpeg').send(await faceAvatar(thumbPath(ctx.dataDir, tag.photo.hash), tag.box));
@@ -124,19 +132,20 @@ export function photoRoutes(ctx) {
 
   // ---- single photo (registered last so it never shadows the routes above) --------
   r.get('/photos/:id', async (req, res) => {
-    if (!objectId(req.params.id)) throw bad('Photo not found', 404);
+    if (!isObjectId(req.params.id)) throw bad('Photo not found', 404);
     const photo = await Photo.findById(req.params.id).lean();
     if (!photo) throw bad('Photo not found', 404);
     res.json({ ...photo, tags: await FaceTag.find({ photo: photo._id }).populate('person', 'name provisional').lean() });
   });
   r.post('/photos/:id/tags', async (req, res) => res.status(201).json(await tagManually(req.params.id, String(req.body?.name || ''), req.body?.box)));
   r.get('/photos/:id/thumb', async (req, res) => {
-    const photo = objectId(req.params.id) && await Photo.findById(req.params.id, 'hash').lean();
+    const photo = isObjectId(req.params.id) && await Photo.findById(req.params.id, 'hash').lean();
     if (!photo) throw bad('Photo not found', 404);
-    res.sendFile(thumbPath(ctx.dataDir, photo.hash));
+    // Thumbnails are content-addressed by SHA-1 hash, so they can be cached privately.
+    res.set('Cache-Control', 'private, max-age=86400, immutable').sendFile(thumbPath(ctx.dataDir, photo.hash));
   });
   r.get('/photos/:id/file', async (req, res) => {
-    const photo = objectId(req.params.id) && await Photo.findById(req.params.id, 'path').lean();
+    const photo = isObjectId(req.params.id) && await Photo.findById(req.params.id, 'path').lean();
     if (!photo) throw bad('Photo not found', 404);
     // Serve only real image files that still sit inside a folder the user connected (or the demo photos): a tampered
     // database row or a symlink must never turn this route into a way to read arbitrary files.

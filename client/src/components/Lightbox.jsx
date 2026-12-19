@@ -31,7 +31,7 @@ export function Lightbox({ photos, index, onIndex, onClose, onChanged }) {
       <div className="lb-body" role="dialog" aria-modal="true" aria-label="Photo" ref={dialog} tabIndex={-1}>
         <img src={photoUrl(photo._id, 'file')} alt={`Photo from ${fmtDate(photo.takenAt)}`} />
         <aside>
-          <button className="ghost close" onClick={onClose}>Close</button>
+          <button className="ghost close" onClick={onClose} aria-label="Close photo">Close</button>
           <h2>{fmtDate(photo.takenAt)}</h2>
           <p className="muted">{fmtTime(photo.takenAt)} · {photo.takenAtSource === 'exif' ? 'from the photo' : 'guessed from the file date'}</p>
           <h3>People</h3>

@@ -65,7 +65,7 @@ function List() {
   return (
     <Async state={list} isEmpty={(r) => !r.length} empty={<EmptyState title="No reflections yet">Import data, then press Generate.</EmptyState>}>
       {(rows) => (
-        <table><thead><tr><th>Period</th><th>Type</th><th>Engine</th><th>Created</th><th /></tr></thead><tbody>{rows.map((r) => (
+        <table><caption className="sr-only">Saved reflections</caption><thead><tr><th scope="col">Period</th><th scope="col">Type</th><th scope="col">Engine</th><th scope="col">Created</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead><tbody>{rows.map((r) => (
           <tr key={r._id}><td><a href={`/reflections/${r._id}`} onClick={(e) => { e.preventDefault(); navigate(`/reflections/${r._id}`); }}>{r.label}{r.theme ? ` · ${r.theme}` : ''}</a></td><td>{r.kind}</td><td>{r.provider} · {r.model}</td><td>{fmtDate(r.createdAt)}</td>
             <td><button className="ghost sm" onClick={async () => { await api.del(`/reflections/${r._id}`); list.reload(); }}>Delete</button></td></tr>
         ))}</tbody></table>

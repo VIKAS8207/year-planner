@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, downloadIcs } from '../api.js';
+import { api, downloadIcs, tomorrowNineAm } from '../api.js';
 import { useAsync } from '../hooks.js';
 import { Async, Button, Card, Chip, EmptyState, PageHeader, Tabs } from '../components/ui.jsx';
 import { ExportIcon } from '../components/icons.js';
@@ -7,7 +7,6 @@ import PlanList from '../ask/PlanList.jsx';
 import { useToast } from '../components/toast.jsx';
 
 const toLocalInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-const tomorrowNineAm = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; };
 const when = (d) => new Date(d).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' });
 
 function NewReminder({ onCreated }) {
@@ -55,7 +54,7 @@ function NotificationButton() {
 
 export default function Reminders() {
   const [tab, setTab] = useState('open');
-  const list = useAsync(() => api.get(`/reminders?status=${tab}`), [tab]);
+  const list = useAsync(() => (tab === 'plans' ? Promise.resolve([]) : api.get(`/reminders?status=${tab}`)), [tab]);
   const toast = useToast();
   const act = (fn, message) => async () => { try { await fn(); if (message) toast(message, 'ok'); list.reload(); } catch (e) { toast(e.message, 'error'); } };
 

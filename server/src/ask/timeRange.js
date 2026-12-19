@@ -2,7 +2,10 @@
 // parseTimeRange(text, now, { future }) -> { from, to, label } | null   (to is exclusive)
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const MONTH_RES = MONTHS.map((name) => new RegExp(`\\b${name}\\b`));
+const MAY_CONTEXT_RE = /\b(?:in|of|during|from|last|this|next|early|late|mid)\s+may\b|\bmay\s+(?:19|20)\d{2}\b|\bmay\s+(?:last|this)\b/;
 const ABBR = { jan: 0, feb: 1, apr: 3, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 }; // "mar" and "may" are too ambiguous as abbreviations
+const ABBR_RE = /\b(jan|feb|apr|jun|jul|aug|sept?|oct|nov|dec)\b/;
 const SEASONS = { spring: [2, 3], summer: [5, 3], autumn: [8, 3], fall: [8, 3], winter: [11, 3] }; // [start month, length in months]
 const DAY = 864e5;
 
@@ -20,13 +23,13 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 const monthRange = (y, m) => range(new Date(y, m, 1), new Date(y, m + 1, 1));
 
 export const monthIndexIn = (t) => {
-  for (const [i, name] of MONTHS.entries()) {
-    if (new RegExp(`\\b${name}\\b`).test(t)) {
-      if (name === 'may' && !/\b(?:in|of|during|from|last|this|next|early|late|mid)\s+may\b|\bmay\s+(?:19|20)\d{2}\b|\bmay\s+(?:last|this)\b/.test(t)) continue; // "may I see…" is not a month
+  for (let i = 0; i < MONTHS.length; i++) {
+    if (MONTH_RES[i].test(t)) {
+      if (i === 4 && !MAY_CONTEXT_RE.test(t)) continue; // "may I see…" is not a month
       return i;
     }
   }
-  const abbr = /\b(jan|feb|apr|jun|jul|aug|sept?|oct|nov|dec)\b/.exec(t);
+  const abbr = ABBR_RE.exec(t);
   return abbr ? ABBR[abbr[1]] : -1;
 };
 

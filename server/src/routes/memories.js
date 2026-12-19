@@ -2,7 +2,7 @@ import express from 'express';
 import { Birthday } from '../models.js';
 import { onThisDay } from '../memories/onthisday.js';
 import { upcomingBirthdays, birthdayAlbum } from '../memories/birthdays.js';
-import { bad } from './util.js';
+import { bad, isObjectId } from './util.js';
 
 const FEED_BIRTHDAY_WINDOW = 7;
 const MONTH_DAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -27,7 +27,11 @@ export function memoryRoutes() {
     res.status(201).json(await Birthday.findOneAndUpdate({ personName, monthDay }, { $setOnInsert: { source: 'manual' } }, { upsert: true, returnDocument: 'after' }));
   });
 
-  r.delete('/birthdays/:id', async (req, res) => { await Birthday.deleteOne({ _id: req.params.id }); res.json({ ok: true }); });
+  r.delete('/birthdays/:id', async (req, res) => {
+    if (!isObjectId(req.params.id)) throw bad('Birthday not found', 404);
+    await Birthday.deleteOne({ _id: req.params.id });
+    res.json({ ok: true });
+  });
 
   return r;
 }

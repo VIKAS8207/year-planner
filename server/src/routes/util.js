@@ -4,6 +4,8 @@ import { getProvider } from '../ai/providers.js';
 
 export const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 
+export const isObjectId = (id) => /^[a-f0-9]{24}$/i.test(String(id || ''));
+
 export const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 200 * 1024 * 1024, files: 2000 } });
 
 // multer decodes names as latin1; folder uploads carry unicode paths.

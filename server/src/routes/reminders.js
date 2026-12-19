@@ -3,7 +3,7 @@ import { Reminder } from '../models.js';
 import { loadSuggestions } from '../reminders/suggestions.js';
 import { mirrorToApple } from '../reminders/apple.js';
 import { buildIcs } from '../calendar/ics.js';
-import { bad, icsResponse } from './util.js';
+import { bad, icsResponse, isObjectId } from './util.js';
 
 const PATCHABLE = ['text', 'dueAt', 'done', 'notify', 'notified'];
 const pick = (body, keys) => Object.fromEntries(keys.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
@@ -45,6 +45,7 @@ export function reminderRoutes() {
   });
 
   r.patch('/reminders/:id', async (req, res) => {
+    if (!isObjectId(req.params.id)) throw bad('Reminder not found', 404);
     const patch = pick(req.body || {}, PATCHABLE);
     if (patch.done !== undefined) patch.doneAt = patch.done ? new Date() : null;
     const doc = await Reminder.findByIdAndUpdate(req.params.id, patch, { returnDocument: 'after' }).lean();
@@ -52,9 +53,14 @@ export function reminderRoutes() {
     res.json(doc);
   });
 
-  r.delete('/reminders/:id', async (req, res) => { await Reminder.deleteOne({ _id: req.params.id }); res.json({ ok: true }); });
+  r.delete('/reminders/:id', async (req, res) => {
+    if (!isObjectId(req.params.id)) throw bad('Reminder not found', 404);
+    await Reminder.deleteOne({ _id: req.params.id });
+    res.json({ ok: true });
+  });
 
   r.post('/reminders/:id/mirror-apple', async (req, res) => {
+    if (!isObjectId(req.params.id)) throw bad('Reminder not found', 404);
     const reminder = await Reminder.findById(req.params.id);
     if (!reminder) throw bad('Reminder not found', 404);
     await mirrorToApple(reminder);

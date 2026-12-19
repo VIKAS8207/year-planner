@@ -35,7 +35,7 @@ export default function ImportCenter() {
       <h2>Past imports</h2>
       <Async state={history} isEmpty={(h) => !h.length} empty={<EmptyState title="No imports yet" />}>
         {(rows) => (
-          <Card><table><thead><tr><th>When</th><th>Source</th><th>Type</th><th>Entries</th><th>Events</th><th>Listens</th><th>Searches</th><th>Skipped</th></tr></thead>
+          <Card><table><caption className="sr-only">Past imports</caption><thead><tr><th scope="col">When</th><th scope="col">Source</th><th scope="col">Type</th><th scope="col">Entries</th><th scope="col">Events</th><th scope="col">Listens</th><th scope="col">Searches</th><th scope="col">Skipped</th></tr></thead>
             <tbody>{rows.map((h) => <tr key={h._id}><td>{fmtDate(h.importedAt)}</td><td>{h.name}</td><td>{h.kind}</td><td>{h.entryCount}</td><td>{h.eventCount}</td><td>{h.listenCount ?? 0}</td><td>{h.searchCount ?? 0}</td><td>{h.skipped}</td></tr>)}</tbody></table></Card>
         )}
       </Async>

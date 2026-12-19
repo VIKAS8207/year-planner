@@ -72,11 +72,12 @@ export default function Timeline() {
       <Async state={state} isEmpty={(items) => !items.length} empty={<EmptyState title="Nothing here">Import data or loosen the filters.</EmptyState>}>
         {(items) => {
           const photos = items.filter((i) => i.type === 'photo').map((i) => ({ _id: i.ref, takenAt: i.at, takenAtSource: i.guessed ? 'mtime' : 'exif' }));
+          const photoIndexById = new Map(photos.map((p, i) => [p._id, i]));
           return (
             <div className="tl">
               {groupByMonth(items).map((g) => (
                 <div key={g.key}><div className="mh">{g.key}</div>
-                  {g.list.map((it) => <Item key={`${it.type}${it.ref}`} it={it} onOpen={() => (it.type === 'photo' ? setPhoto(photos.findIndex((p) => p._id === it.ref)) : setCite(it.ref))} />)}
+                  {g.list.map((it) => <Item key={`${it.type}${it.ref}`} it={it} onOpen={() => (it.type === 'photo' ? setPhoto(photoIndexById.get(it.ref) ?? 0) : setCite(it.ref))} />)}
                 </div>
               ))}
               {photo !== null && <Lightbox photos={photos} index={photo} onIndex={setPhoto} onClose={() => setPhoto(null)} />}

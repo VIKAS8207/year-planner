@@ -36,7 +36,7 @@ export const RETRIEVERS = {
 
   async music({ range, query }) {
     const filter = { ...inRange('ts', range), ...(query && { $or: [{ track: containsRe(query) }, { artist: containsRe(query) }, { album: containsRe(query) }] }) };
-    const s = musicStats(await Listening.find(filter).lean());
+    const s = musicStats(await Listening.find(filter, 'ts track artist album msPlayed').lean());
     if (!s.plays) return null;
     return card('music', 'Music', s.hours, 'h listened', [
       ...s.topTracks.slice(0, PREVIEW).map((t, i) => `${i + 1}. ${t.track} · ${t.artist}`),
@@ -64,23 +64,26 @@ export const RETRIEVERS = {
 
   async searches({ range, query }) {
     const filter = { ...inRange('ts', range), ...(query && { q: containsRe(query) }) };
-    const s = searchStats(await SearchQuery.find(filter).lean());
+    const s = searchStats(await SearchQuery.find(filter, 'q ts').lean());
     if (!s.total) return null;
     return card('searches', 'Searches', s.total, s.total === 1 ? 'search' : 'searches', s.topQueries.slice(0, PREVIEW).map((q) => `${q.q}${q.count > 1 ? ` ×${q.count}` : ''}`), link('/searches', range, query));
   },
 
   async usage({ range }) {
     const settings = await getSettings();
-    const sessions = await UsageSession.find(inRange('start', range)).lean();
+    const sessions = await UsageSession.find(inRange('start', range), 'app start end').lean();
     const s = usageStats(sessions, { overrides: settings.usageCategories, ...(range && { from: range.from, to: range.to }) });
     if (!s.hours) return null;
     return card('usage', 'Screen time', s.hours, 'h tracked', s.topApps.slice(0, PREVIEW).map((a) => `${a.app} · ${a.hours} h (${a.category})`), link('/focus', range, ''));
   },
 
   async stats({ range }) {
-    const [entries, events] = await Promise.all([Entry.find(inRange('timestamp', range)).lean(), CalEvent.find(inRange('start', range)).lean()]);
+    const [entries, events] = await Promise.all([Entry.find(inRange('timestamp', range), 'ref timestamp title body tags meta').lean(), CalEvent.find(inRange('start', range), 'summary start end allDay').lean()]);
     if (!entries.length && !events.length) return null;
-    const from = range?.from ?? new Date(Math.min(...[...entries.map((e) => +e.timestamp), ...events.map((e) => +e.start)]));
+    let minTs = Infinity;
+    for (const e of entries) if (+e.timestamp < minTs) minTs = +e.timestamp;
+    for (const e of events) if (+e.start < minTs) minTs = +e.start;
+    const from = range?.from ?? new Date(minTs);
     const to = range?.to ?? new Date();
     const s = computeStats(entries, events, { from, to });
     const lines = [`${s.calendar.hours} h in meetings (${s.calendar.hoursPerWeek} h/week) [S]`, `${s.calendar.lateEveningShare}% of meetings start after 18:00 [S]`, `${s.journal.entries} journal entries, ${s.journal.words.toLocaleString()} words [S]`];
@@ -89,16 +92,35 @@ export const RETRIEVERS = {
   },
 };
 
-// Headline numbers for one window, used by compare.
+// Headline numbers for one window, used by compare. Uses counts and projections to avoid loading full documents.
 async function summarise(range) {
-  const [entries, events, listens, searches, sessions] = await Promise.all([
-    Entry.find(inRange('timestamp', range)).lean(), CalEvent.find(inRange('start', range)).lean(), Listening.find(inRange('ts', range)).lean(),
-    SearchQuery.find(inRange('ts', range)).lean(), UsageSession.find(inRange('start', range)).lean(),
+  const [entryCount, events, listens, searchCount, sessions] = await Promise.all([
+    Entry.countDocuments(inRange('timestamp', range)),
+    CalEvent.find(inRange('start', range), 'start end allDay').lean(),
+    Listening.find(inRange('ts', range), 'msPlayed').lean(),
+    SearchQuery.countDocuments(inRange('ts', range)),
+    UsageSession.find(inRange('start', range), 'start end').lean(),
   ]);
-  const cal = computeStats(entries, events, { from: range.from, to: range.to }).calendar;
+  let timed = 0, late = 0, eventMs = 0;
+  for (const e of events) {
+    const dur = e.end - e.start;
+    if (!e.allDay && dur > 0 && dur <= 12 * 36e5) {
+      timed++;
+      eventMs += dur;
+      if (e.start.getHours() >= 18) late++;
+    }
+  }
+  let listenMs = 0;
+  for (const l of listens) listenMs += l.msPlayed;
+  let usageMs = 0;
+  for (const s of sessions) usageMs += s.end - s.start;
   return {
-    'Meeting hours': cal.hours, 'Late-evening meetings (%)': cal.lateEveningShare, 'Journal entries': entries.length,
-    'Hours listened': musicStats(listens).hours, Searches: searches.length, 'Screen hours': usageStats(sessions).hours,
+    'Meeting hours': r1(eventMs / 36e5),
+    'Late-evening meetings (%)': timed ? Math.round((late / timed) * 100) : 0,
+    'Journal entries': entryCount,
+    'Hours listened': r1(listenMs / 36e5),
+    Searches: searchCount,
+    'Screen hours': r1(usageMs / 36e5),
   };
 }
 

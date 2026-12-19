@@ -39,7 +39,7 @@ export default function Searches() {
     <>
       <PageHeader title="Searches" sub="What you searched for, from your Google Takeout export. Stored locally; never sent unless you ask for a narrative.">{filter.range ? <FilterChip label={filter.range.label} onClear={filter.clear} /> : <YearSelect year={year} onChange={setYear} />}</PageHeader>
       <Async state={state} isEmpty={({ stats }) => !stats.total}
-        empty={<EmptyState title={`No searches for ${period}`} action={<Link to="/import"><button>Import Takeout</button></Link>}>In Google Takeout choose “My Activity”, format JSON, and select only Search.</EmptyState>}>
+        empty={<EmptyState title={`No searches for ${period}`} action={<Link className="btn primary" to="/import">Import Takeout</Link>}>In Google Takeout choose “My Activity”, format JSON, and select only Search.</EmptyState>}>
         {({ stats: s }) => (<>
           <div className="grid">
             <StatCard label="Searches" value={s.total.toLocaleString()} delta={s.deltaPct} sub={`${s.uniqueQueries.toLocaleString()} different queries`} />
@@ -55,8 +55,8 @@ export default function Searches() {
             </BarChart></ChartFrame></Card>
           </div>
           <div className="cols">
-            <Card title="Top searches"><table><tbody>{s.topQueries.map((q) => <tr key={q.q}><td>{q.q}</td><td>{q.count}×</td></tr>)}</tbody></table></Card>
-            <Card title="Questions you kept asking">{s.repeated.length ? <table><tbody>{s.repeated.map((q) => <tr key={q.q}><td>{q.q}</td><td>{q.count}×</td></tr>)}</tbody></table> : <p className="muted">Nothing searched 3+ times.</p>}</Card>
+            <Card title="Top searches"><table><caption className="sr-only">Top searches in {period}</caption><thead><tr><th scope="col">Query</th><th scope="col">Count</th></tr></thead><tbody>{s.topQueries.map((q) => <tr key={q.q}><td>{q.q}</td><td>{q.count}×</td></tr>)}</tbody></table></Card>
+            <Card title="Questions you kept asking">{s.repeated.length ? <table><caption className="sr-only">Repeated searches in {period}</caption><thead><tr><th scope="col">Query</th><th scope="col">Count</th></tr></thead><tbody>{s.repeated.map((q) => <tr key={q.q}><td>{q.q}</td><td>{q.count}×</td></tr>)}</tbody></table> : <p className="muted">Nothing searched 3+ times.</p>}</Card>
           </div>
           <Card title="Time of day"><ChartFrame label="Time of day" height={160}><BarChart data={s.byHour.map((count, h) => ({ hour: String(h).padStart(2, '0'), count }))}>
             <XAxis dataKey="hour" {...axisProps} interval={2} /><Tooltip {...tooltipProps} /><Bar dataKey="count" fill={CHART.good} radius={[3, 3, 0, 0]} />

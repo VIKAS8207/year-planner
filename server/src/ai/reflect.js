@@ -66,7 +66,9 @@ export async function generateReflection({ kind, period, theme = '', provider, s
   let focus = null;
   if (kind === 'theme') {
     focus = await searchEvidence(theme, { from, to, maxEntries: 40, maxEvents: 25 });
-    entries = focus.entries; events = events.filter((e) => focus.eventGroups.some((g) => g.first.summary.toLowerCase() === e.summary.toLowerCase()));
+    entries = focus.entries;
+    const matchedSummaries = new Set(focus.eventGroups.map((g) => g.first.summary.toLowerCase()));
+    events = events.filter((e) => matchedSummaries.has(e.summary.toLowerCase()));
   }
   if (!entries.length && !events.length) {
     throw Object.assign(new Error(kind === 'theme' ? `Nothing in ${label} matches "${theme}".` : `No journal entries or calendar events in ${label}. Import data first.`), { status: 422 });
@@ -83,8 +85,16 @@ export async function generateReflection({ kind, period, theme = '', provider, s
   let stripped = 0;
 
   const months = kind === 'month' || kind === 'theme' ? null : monthsIn(from, to);
+  // Slice the already-fetched range by month instead of re-querying MongoDB up to 24 times.
   const monthData = months
-    ? (await Promise.all(months.map(async ([a, b]) => ({ a, b, ...await fetchRange(a, b) })))).filter((m) => m.entries.length || m.events.length)
+    ? months
+      .map(([a, b]) => ({
+        a,
+        b,
+        entries: entries.filter((e) => e.timestamp >= a && e.timestamp < b),
+        events: events.filter((e) => e.start >= a && e.start < b),
+      }))
+      .filter((m) => m.entries.length || m.events.length)
     : null;
   onProgress({ total: (monthData?.length || 0) + 1, done: 0, message: 'Computing stats…' });
 

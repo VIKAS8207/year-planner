@@ -2,15 +2,14 @@ import express from 'express';
 import { Plan, Reminder } from '../models.js';
 import { buildIcs, stableUid } from '../calendar/ics.js';
 import { sanitiseUserSteps } from '../plans/validate.js';
-import { bad, icsResponse } from './util.js';
+import { bad, icsResponse, isObjectId } from './util.js';
 
 const STATUSES = ['draft', 'active', 'done'];
-const objectId = (id) => /^[a-f0-9]{24}$/i.test(id);
 const MAX_TITLE = 120, MAX_GOAL = 300;
 const text = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 
 async function load(id) {
-  const plan = objectId(id) && await Plan.findById(id);
+  const plan = isObjectId(id) && await Plan.findById(id);
   if (!plan) throw bad('Plan not found', 404);
   return plan;
 }

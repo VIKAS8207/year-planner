@@ -2,7 +2,13 @@
 
 Turns your year (journal, calendar, photos, Spotify, search history, screen time) into an honest reflection: every sentence is footnoted to a real entry or event, or it is removed.
 
-**Stack:** MongoDB · Express 5 · React 18 (Vite) · Node 20+. No embeddings: Mongo text index + date slicing is enough for ~1–3k entries.
+**Stack:** MongoDB · Express 5 · React 19 (Vite) · Node 20+. No embeddings: Mongo text index + date slicing is enough for ~1–3k entries.
+
+## Chosen Vertical, Approach & Assumptions
+
+- **Vertical:** Personal Life & Reflection Assistant (local-first annual reflection, planning, and memory recall).
+- **Approach & logic:** Deterministic local computation runs first (stats, natural-language date parsing, retrieval, comparisons, redaction, and citation/plan validation). An LLM is invoked only when generating narrative reflections, answering open-ended questions, or drafting plans—and every output passes through a strict honesty gate before reaching the user.
+- **Assumptions:** Single-user local deployment (`127.0.0.1`), imported personal exports in supported formats (`.ics`, `.md`/`.txt`, Day One, Spotify, Google Takeout), explicit user consent before any outbound cloud AI/vision calls, and Node 20+ runtime.
 
 ## Run it
 
@@ -81,7 +87,7 @@ Import: `POST /api/import/preview|import|demo`, `DELETE /api/data?confirm=yes`. 
 ## Tests
 
 ```bash
-npm test     # 47 tests; throwaway MongoDB, fake LLM, mocked Gemini fetch, injected sampler (no network, no cost)
+npm test     # server + client tests (throwaway MongoDB, fake LLM, mocked Gemini fetch, injected sampler; no network, no cost)
 ```
 
 ## Layout

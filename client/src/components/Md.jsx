@@ -4,21 +4,24 @@ import remarkGfm from 'remark-gfm';
 import { api, fmtDate, fmtTime } from '../api.js';
 import { Banner } from './ui.jsx';
 import { useDialogFocus } from '../hooks.js';
+import { safeUrlTransform } from '../lib/safeUrl.js';
 
 // Turns [E12] / [V7, E3] into clickable footnote chips.
 const CITE = /\[((?:[EV]\d+|S)(?:\s*[,;]\s*(?:[EV]\d+|S))*)\]/g;
 const linkCites = (md) => md.replace(CITE, (_m, group) => group.split(/\s*[,;]\s*/).map((r) => `[${r}](cite:${r})`).join(''));
+
+export { safeUrlTransform };
 
 export function Md({ text, onCite }) {
   return (
     <div className="md">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        urlTransform={(u) => u}
+        urlTransform={safeUrlTransform}
         components={{
           a: ({ href, children }) => (href?.startsWith('cite:')
             ? <button className={`cite ${href === 'cite:S' ? 'stat' : ''}`} onClick={() => onCite?.(href.slice(5))} title={href === 'cite:S' ? 'From the locally computed stats block' : 'Show source'}>{children}</button>
-            : <a href={href} target="_blank" rel="noreferrer">{children}</a>),
+            : href ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <span>{children}</span>),
         }}
       >{linkCites(text || '')}</ReactMarkdown>
     </div>

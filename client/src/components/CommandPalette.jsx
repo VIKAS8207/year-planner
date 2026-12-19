@@ -1,20 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, tomorrowNineAm } from '../api.js';
+import { useDialogFocus } from '../hooks.js';
 import { useToast } from './toast.jsx';
 import { NAV } from '../nav.js';
 
 const REMIND = /^remind(?: me)?(?: to)?\s+(.+)/i;
-const tomorrowNineAm = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; };
 
 // ⌘K: jump to a page, search the timeline, create a reminder, or start a reflection.
 export default function CommandPalette({ onClose }) {
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
-  const input = useRef();
+  const dialog = useDialogFocus(onClose);
   const navigate = useNavigate();
   const toast = useToast();
-  useEffect(() => input.current?.focus(), []);
 
   const commands = useMemo(() => {
     const q = text.trim();
@@ -44,8 +43,8 @@ export default function CommandPalette({ onClose }) {
 
   return (
     <div className="backdrop top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-label="Command palette">
-        <input ref={input} role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={`cmd-${cursor}`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder='Jump to a page, search, or type "remind me to…"' aria-label="Command" />
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette" ref={dialog} tabIndex={-1}>
+        <input role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={`cmd-${cursor}`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder='Jump to a page, search, or type "remind me to…"' aria-label="Command" />
         <ul id="palette-list" role="listbox" aria-label="Commands">{commands.map((c, i) => (
           <li key={c.label} id={`cmd-${i}`} role="option" aria-selected={i === cursor} className={i === cursor ? 'on' : ''} onMouseEnter={() => setCursor(i)} onClick={() => run(c)}><span>{c.label}</span><small>{c.hint}</small></li>
         ))}</ul>

@@ -35,7 +35,7 @@ export default function FolderPanel({ onChanged }) {
       <ProgressBar job={scan.job} />
       <Async state={folders} isEmpty={(f) => !f.length} empty={<EmptyState title="No folder connected yet" />}>
         {(list) => list.map((f) => (
-          <div className="row between" key={f.path} style={{ justifyContent: 'space-between', margin: '8px 0' }}>
+          <div className="row" key={f.path} style={{ justifyContent: 'space-between', margin: '8px 0' }}>
             <div><b>{f.path}</b><div className="muted small">{f.photos} photos · {f.pending} untagged · {f.sentCount} sent to Gemini ever · {f.geminiConsent ? 'Gemini allowed' : 'Gemini not allowed'}</div></div>
             <div className="row">
               <button className="ghost sm" disabled={!f.pending} onClick={() => setDialog(f)}>Recognize people</button>
