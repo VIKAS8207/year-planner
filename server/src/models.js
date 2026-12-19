@@ -25,7 +25,7 @@ const entrySchema = new Schema({
 entrySchema.index({ title: 'text', body: 'text' }); // replaces SQLite FTS5
 export const Entry = model('Entry', entrySchema);
 
-export const CalEvent = model('CalEvent', new Schema({
+const calEventSchema = new Schema({
   ref: { type: String, unique: true },
   key: { type: String, unique: true }, // uid#start, dedupes re-imports
   uid: String,
@@ -37,7 +37,9 @@ export const CalEvent = model('CalEvent', new Schema({
   end: Date,
   allDay: Boolean,
   attendees: [String],
-}));
+});
+calEventSchema.index({ start: 1, summary: 1 });
+export const CalEvent = model('CalEvent', calEventSchema);
 
 const reflectionSchema = new Schema({
   kind: String, // month | quarter | year | theme
@@ -94,12 +96,14 @@ export const SearchQuery = model('SearchQuery', new Schema({
   ts: { type: Date, index: true },
 }));
 
-export const UsageSession = model('UsageSession', new Schema({
+const usageSessionSchema = new Schema({
   app: { type: String, index: true },
   title: String,
   start: { type: Date, index: true },
   end: Date,
-}));
+});
+usageSessionSchema.index({ app: 1, start: 1 });
+export const UsageSession = model('UsageSession', usageSessionSchema);
 
 // ---- v2: photos, people, birthdays, reminders ---------------------------
 export const PhotoFolder = model('PhotoFolder', new Schema({
@@ -110,7 +114,7 @@ export const PhotoFolder = model('PhotoFolder', new Schema({
   lastScan: Date,
 }));
 
-export const Photo = model('Photo', new Schema({
+const photoSchema = new Schema({
   path: { type: String, unique: true },
   hash: { type: String, unique: true },
   folder: { type: String, index: true },
@@ -119,7 +123,9 @@ export const Photo = model('Photo', new Schema({
   width: Number,
   height: Number,
   taggedAt: Date, // set once Gemini (or the user) has tagged it: never re-sent
-}));
+});
+photoSchema.index({ folder: 1, taggedAt: 1 });
+export const Photo = model('Photo', photoSchema);
 
 export const Person = model('Person', new Schema({
   name: String,
@@ -134,6 +140,7 @@ const faceTagSchema = new Schema({
   confirmed: { type: Boolean, default: false },
   box: [Number], // normalised [x, y, w, h]
 });
+faceTagSchema.index({ photo: 1, person: 1 });
 export const FaceTag = model('FaceTag', faceTagSchema);
 
 const birthdaySchema = new Schema({
@@ -144,7 +151,7 @@ const birthdaySchema = new Schema({
 birthdaySchema.index({ personName: 1, monthDay: 1 }, { unique: true });
 export const Birthday = model('Birthday', birthdaySchema);
 
-export const Reminder = model('Reminder', new Schema({
+const reminderSchema = new Schema({
   text: String,
   dueAt: { type: Date, index: true },
   done: { type: Boolean, default: false },
@@ -155,7 +162,10 @@ export const Reminder = model('Reminder', new Schema({
   notified: { type: Boolean, default: false },
   mirroredToApple: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now },
-}));
+});
+reminderSchema.index({ done: 1, dueAt: 1 });
+reminderSchema.index({ done: 1, notify: 1, notified: 1, dueAt: 1 });
+export const Reminder = model('Reminder', reminderSchema);
 
 // ---- v3: plans (drafted by the Ask box, saved only when the user says so) ---------------------------
 const planStepSchema = new Schema({

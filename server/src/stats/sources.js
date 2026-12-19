@@ -4,15 +4,15 @@ import { Listening, SearchQuery, UsageSession } from '../models.js';
 import { musicStats } from './music.js';
 import { searchStats } from './searches.js';
 import { usageStats } from './usage.js';
+import { inDateRange } from '../lib/dates.js';
 
-const inRange = (field, from, to) => ({ [field]: { $gte: from, $lt: to } });
 const names = (rows, key, n) => rows.slice(0, n).map((r) => r[key]);
 
 export async function sourceStats({ from, to, settings, redact }) {
   const [listens, queries, sessions] = await Promise.all([
-    Listening.find(inRange('ts', from, to)).lean(),
-    SearchQuery.find(inRange('ts', from, to)).lean(),
-    UsageSession.find(inRange('start', from, to)).lean(),
+    Listening.find(inDateRange('ts', from, to), 'ts track artist album msPlayed').lean(),
+    SearchQuery.find(inDateRange('ts', from, to), 'q ts').lean(),
+    UsageSession.find(inDateRange('start', from, to), 'app start end').lean(),
   ]);
   const out = { blindSpots: [] };
   if (listens.length) {

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createApi } from './routes/index.js';
 import { createSampler } from './usage/sampler.js';
 import { hostGuard, originGuard, securityHeaders, rateLimit } from './security.js';
+import { RATE_LIMITS, UPLOAD_LIMITS } from './config.js';
 
 export function createApp({ providerFor, fixturesDir, clientDist, dataDir = path.resolve('data'), fetchImpl = fetch, sampler = createSampler() } = {}) {
   const ctx = { dataDir, fixturesDir, providerFor, fetchImpl, sampler, watchers: new Map() };
@@ -14,8 +15,8 @@ export function createApp({ providerFor, fixturesDir, clientDist, dataDir = path
   app.use(hostGuard());
   app.use('/api', originGuard());
   // Endpoints that can spend money on a cloud AI provider get a tight limit.
-  app.use(['/api/reflections', '/api/chat', '/api/ask', '/api/searches/narrative', '/api/photos/recognize'], rateLimit({ max: 30, message: 'Too many AI requests; wait a minute.' }));
-  app.use(express.json({ limit: '5mb' }));
+  app.use(['/api/reflections', '/api/chat', '/api/ask', '/api/searches/narrative', '/api/photos/recognize'], rateLimit({ windowMs: RATE_LIMITS.aiWindowMs, max: RATE_LIMITS.aiMaxRequests, message: 'Too many AI requests; wait a minute.' }));
+  app.use(express.json({ limit: UPLOAD_LIMITS.jsonBodyLimit }));
   app.use('/api', createApi(ctx));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 

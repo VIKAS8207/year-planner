@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api.js';
+import { GALLERY_YEARS_BACK, MONTHS_SHORT } from '../../lib/dates.js';
 import { useAsync, useRangeFilter } from '../../hooks.js';
 import { Banner, EmptyState, FilterChip, Select, Skeleton } from '../../components/ui.jsx';
 import { Lightbox } from '../../components/Lightbox.jsx';
 import { PhotoGrid } from '../../components/PhotoGrid.jsx';
-
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function Gallery({ version }) {
   const [filter, setFilter] = useState({ year: '', month: '', person: '' });
@@ -33,8 +32,8 @@ export default function Gallery({ version }) {
   return (
     <>
       <div className="row" style={{ marginBottom: 12 }}>
-        <Select value={filter.year} onChange={set('year')} aria-label="Year"><option value="">All years</option>{Array.from({ length: 12 }, (_, i) => now - i).map((y) => <option key={y}>{y}</option>)}</Select>
-        <Select value={filter.month} onChange={set('month')} disabled={!filter.year} aria-label="Month"><option value="">All months</option>{MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</Select>
+        <Select value={filter.year} onChange={set('year')} aria-label="Year"><option value="">All years</option>{Array.from({ length: GALLERY_YEARS_BACK }, (_, i) => now - i).map((y) => <option key={y}>{y}</option>)}</Select>
+        <Select value={filter.month} onChange={set('month')} disabled={!filter.year} aria-label="Month"><option value="">All months</option>{MONTHS_SHORT.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</Select>
         <Select value={filter.person} onChange={set('person')} aria-label="Person"><option value="">Everyone</option>{(people.data || []).filter((p) => !p.provisional).map((p) => <option key={p._id} value={p._id}>{p.name} ({p.photos})</option>)}</Select>
         {range.range && <FilterChip label={range.range.label} onClear={range.clear} />}
         <span className="muted small">{total.toLocaleString()} photos</span>

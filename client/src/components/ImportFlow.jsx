@@ -35,7 +35,7 @@ export default function ImportFlow({ hint, onImported }) {
 
   return (
     <>
-      <div className={`drop ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files); }}>
+      <div className={`drop ${over ? 'over' : ''}`} role="region" aria-label="File import dropzone" onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files); }}>
         <p>{hint || 'Drag files here, or'}</p>
         <div className="row" style={{ justifyContent: 'center' }}>
           <button onClick={() => input.current.click()}>Choose files</button>

@@ -1,15 +1,20 @@
-// The honesty gate for plans: an AI draft is only shown if every step is real, dated inside the window and explained.
-export const MAX_STEPS = 12;
-export const MAX_TEXT = 200;
-const DEFAULT_HOUR = 9;
+import { AI_LIMITS, TIME } from '../config.js';
+import { httpError } from '../lib/errors.js';
+import { pad2 } from '../lib/dates.js';
+import { cleanText } from '../lib/strings.js';
 
-const bad = (message) => Object.assign(new Error(message), { status: 422 });
-const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+// The honesty gate for plans: an AI draft is only shown if every step is real, dated inside the window and explained.
+export const MAX_STEPS = AI_LIMITS.maxPlanSteps;
+export const MAX_TEXT = AI_LIMITS.maxPlanText;
+const DEFAULT_HOUR = TIME.DEFAULT_DUE_HOUR;
+
+const bad = (message) => httpError(message, 422);
+const clean = cleanText;
 
 // A bare date ("2027-03-06") means 09:00 local time.
 export function parseDue(value) {
   const s = String(value ?? '').trim();
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T${String(DEFAULT_HOUR).padStart(2, '0')}:00:00`) : new Date(s);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T${pad2(DEFAULT_HOUR)}:00:00`) : new Date(s);
   return Number.isNaN(+d) ? null : d;
 }
 

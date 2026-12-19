@@ -3,10 +3,11 @@ import { Plan, Reminder } from '../models.js';
 import { buildIcs, stableUid } from '../calendar/ics.js';
 import { sanitiseUserSteps } from '../plans/validate.js';
 import { bad, icsResponse, isObjectId } from './util.js';
+import { cleanText } from '../lib/strings.js';
 
 const STATUSES = ['draft', 'active', 'done'];
 const MAX_TITLE = 120, MAX_GOAL = 300;
-const text = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+const text = cleanText;
 
 async function load(id) {
   const plan = isObjectId(id) && await Plan.findById(id);

@@ -48,10 +48,11 @@ export const ProgressBar = ({ job }) => (job ? (
 // Escape closes, Tab stays inside, focus returns to the opener; the backdrop closes on click.
 export function Modal({ title, onClose, children, actions }) {
   const ref = useDialogFocus(onClose);
+  const titleId = useId();
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
-        <h2>{title}</h2>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
+        <h2 id={titleId}>{title}</h2>
         {children}
         {actions && <div className="row modal-actions">{actions}</div>}
       </div>

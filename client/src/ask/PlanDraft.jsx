@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Banner, Button, Card, Chip } from '../components/ui.jsx';
 import { api, downloadIcs, isoDate } from '../api.js';
+import { nextId } from '../lib/ids.js';
 import { useToast } from '../components/toast.jsx';
 
-const toStep = (s) => ({ key: s._id || Math.random().toString(36).slice(2), text: s.text, why: s.why || '', date: isoDate(new Date(s.dueAt)), source: s.source || 'ai', done: Boolean(s.done) });
+const toStep = (s) => ({ key: s._id || nextId('step'), text: s.text, why: s.why || '', date: isoDate(new Date(s.dueAt)), source: s.source || 'ai', done: Boolean(s.done) });
 const payload = (title, goal, plan, steps) => ({
   title, goal, rangeStart: plan.rangeStart, rangeEnd: plan.rangeEnd, provider: plan.provider, model: plan.model,
   steps: steps.filter((s) => s.text.trim()).map(({ text, why, date, source, done }) => ({ text, why, dueAt: date, source, done })),

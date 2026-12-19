@@ -5,6 +5,7 @@ import { makeRedactor } from './redact.js';
 import { sourceStats } from '../stats/sources.js';
 import { validateMarkdown } from './validate.js';
 import { searchEvidence } from './retrieve.js';
+import { httpError } from '../lib/errors.js';
 
 export const SYSTEM = (minPoints) => `You write honest reflections from a person's own journal entries and calendar events.
 
@@ -21,7 +22,7 @@ Hard rules:
 6. Do not write a stats block or a blind-spots section; they are added separately.`;
 
 export function resolvePeriod(kind, period) {
-  const bad = (m) => Object.assign(new Error(m), { status: 400 });
+  const bad = (m) => httpError(m, 400);
   if (kind === 'month') {
     const m = /^(\d{4})-(\d{2})$/.exec(period); if (!m) throw bad('Month must look like 2026-03');
     return { from: new Date(+m[1], +m[2] - 1, 1), to: new Date(+m[1], +m[2], 1), label: period };

@@ -1,5 +1,5 @@
 import { Select } from './ui.jsx';
-const YEARS_BACK = 6;
+import { YEARS_BACK } from '../lib/dates.js';
 
 export function YearSelect({ year, onChange }) {
   const now = new Date().getFullYear();

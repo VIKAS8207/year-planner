@@ -1,15 +1,16 @@
-import { pad2, r1 } from './util.js';
+import { r1 } from './util.js';
+import { DAY_MS, HOUR_MS, dayKey, dayNumber, formatMonthDay, formatMonthYear, monthKey, pad2 } from '../lib/dates.js';
+import { TIME } from '../config.js';
 
 // Pure analytics. No LLM, no DB. Everything the AI says about numbers comes from here.
-export const dayKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-export const monthKey = (d) => dayKey(d).slice(0, 7);
-const dnum = (d) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+export { dayKey, monthKey };
+const dnum = dayNumber;
 
 function isoWeek(d) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
   const y0 = Date.UTC(t.getUTCFullYear(), 0, 1);
-  return `${t.getUTCFullYear()}-W${pad2(Math.ceil(((t - y0) / 864e5 + 1) / 7))}`;
+  return `${t.getUTCFullYear()}-W${pad2(Math.ceil(((t - y0) / DAY_MS + 1) / 7))}`;
 }
 
 const STOP = new Set(('about above after again also always another because been before being between both could did does doing done down during each even every feel felt from further get gets getting going gone good great had has have having here how into just keep kind know like little made make many more most much must need never next not now off once only other our out over own really said same should since some still such take than that the their them then there these they thing things think this those through today told too took under until upon very want was way week well went were what when where which while will with would year yesterday your you i\'m i\'ve it\'s don\'t didn\'t that\'s there\'s').split(/\s+/));
@@ -36,9 +37,9 @@ export function findIntents(entries, limit = 12) {
 
 export function computeStats(entries, events, { from, to, now = new Date() }) {
   const asOf = to < now ? new Date(to.getTime() - 1) : now;
-  const hrs = (e) => (e.end - e.start) / 36e5;
-  const weeksInPeriod = Math.max(1, (asOf - from) / (7 * 864e5));
-  const trackHalves = asOf - from > 90 * 864e5;
+  const hrs = (e) => (e.end - e.start) / HOUR_MS;
+  const weeksInPeriod = Math.max(1, (asOf - from) / (7 * DAY_MS));
+  const trackHalves = asOf - from > 90 * DAY_MS;
 
   // --- calendar + daily (single pass) -----------------------------------
   const byWeek = new Map();
@@ -56,14 +57,14 @@ export function computeStats(entries, events, { from, to, now = new Date() }) {
     const dayRow = daily.get(dk) || { hours: 0, events: 0, entries: 0 };
     dayRow.events++;
     const duration = hrs(e);
-    const isTimed = !e.allDay && duration > 0 && duration <= 12;
+    const isTimed = !e.allDay && duration > 0 && duration <= TIME.MAX_TIMED_EVENT_HOURS;
     if (isTimed) {
       timedEvents++;
       totalHours += duration;
       dayRow.hours = r1(dayRow.hours + duration);
       mapAdd(byWeek, isoWeek(e.start), duration);
       mapAdd(byMonth, mk, duration);
-      const isLate = e.start.getHours() >= 18;
+      const isLate = e.start.getHours() >= TIME.LATE_EVENING_HOUR;
       if (isLate) lateEveningEvents++;
       if (e.start.getDay() === 0 || e.start.getDay() === 6) weekendEvents++;
       const titleKey = e.summary.trim().toLowerCase();
@@ -157,13 +158,13 @@ export function computeStats(entries, events, { from, to, now = new Date() }) {
   const blindSpots = [];
   const months = [];
   for (let d = new Date(from.getFullYear(), from.getMonth(), 1); d <= asOf; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) months.push(monthKey(d));
-  const monthName = (k) => new Date(`${k}-15T12:00:00`).toLocaleString('en', { month: 'long', year: 'numeric' });
+  const monthName = (k) => formatMonthYear(new Date(`${k}-15T12:00:00`));
   if (!entries.length) blindSpots.push('No journal entries in this period.');
   else {
     const missing = months.filter((m) => !byMonthE.has(m));
     if (missing.length) blindSpots.push(`No journal entries in ${missing.map(monthName).join(', ')}.`);
     const lastE = new Date(lastEntryTs);
-    if (dnum(asOf) - dnum(lastE) > 14) blindSpots.push(`No journal entries after ${lastE.toLocaleString('en', { month: 'long', day: 'numeric' })}.`);
+    if (dnum(asOf) - dnum(lastE) > 14) blindSpots.push(`No journal entries after ${formatMonthDay(lastE)}.`);
   }
   if (!events.length) blindSpots.push('No calendar events in this period.');
   else {

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState } from 'react';
+import { nextId } from '../lib/ids.js';
 
 const TOAST_MS = 4500;
 const ToastContext = createContext(() => {});
@@ -7,7 +8,7 @@ export const useToast = () => useContext(ToastContext);
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const push = useCallback((message, kind = 'info') => {
-    const id = Math.random().toString(36).slice(2);
+    const id = nextId('toast');
     setToasts((t) => [...t, { id, message, kind }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), TOAST_MS);
   }, []);

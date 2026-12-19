@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { JOB_LIMITS } from '../config.js';
 
-const MAX_JOBS = 100;
-const JOB_TTL_MS = 30 * 60_000;
 const jobs = new Map();
 
 export function pruneJobs(now = Date.now()) {
   for (const [id, job] of jobs) {
-    if (job.status !== 'running' && now - job.updatedAt >= JOB_TTL_MS) jobs.delete(id);
+    if (job.status !== 'running' && now - job.updatedAt >= JOB_LIMITS.ttlMs) jobs.delete(id);
   }
-  while (jobs.size > MAX_JOBS) {
+  while (jobs.size > JOB_LIMITS.maxJobs) {
     const oldest = [...jobs.entries()].find(([, j]) => j.status !== 'running');
     if (!oldest) break;
     jobs.delete(oldest[0]);

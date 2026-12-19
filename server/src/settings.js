@@ -1,4 +1,7 @@
 import { Setting } from './models.js';
+import { ALLOWED_PROVIDERS } from './config.js';
+import { httpError } from './lib/errors.js';
+import { isSafeModelName, isSafeOllamaHost } from './security.js';
 
 export const DEFAULTS = {
   provider: 'anthropic', // anthropic | openai | ollama | demo
@@ -36,6 +39,9 @@ export function publicSettings(s) {
 }
 
 export async function saveSettings(patch) {
+  if (patch.provider !== undefined && !ALLOWED_PROVIDERS.includes(patch.provider)) throw httpError('Unknown provider.');
+  if (patch.ollamaHost !== undefined && !isSafeOllamaHost(patch.ollamaHost)) throw httpError('Ollama host must be an http(s) loopback URL (or set ALLOW_REMOTE_OLLAMA=1).');
+  if (patch.geminiModel !== undefined && !isSafeModelName(patch.geminiModel)) throw httpError('Invalid Gemini model name.');
   const cur = (await Setting.findById('main').lean())?.value || {};
   const next = { ...cur };
   for (const k of SCALARS) if (patch[k] !== undefined) next[k] = patch[k];

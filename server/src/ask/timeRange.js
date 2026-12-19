@@ -1,29 +1,25 @@
 // Deterministic natural-language date ranges. No LLM: "last year march" must always mean the same thing.
 // parseTimeRange(text, now, { future }) -> { from, to, label } | null   (to is exclusive)
+import { AI_LIMITS } from '../config.js';
+import { DAY_MS, MONTHS_LONG, addDays, formatMonthYear, formatShortDate, startOfDay } from '../lib/dates.js';
 
-const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-const MONTH_RES = MONTHS.map((name) => new RegExp(`\\b${name}\\b`));
+const MONTH_RES = MONTHS_LONG.map((name) => new RegExp(`\\b${name}\\b`));
 const MAY_CONTEXT_RE = /\b(?:in|of|during|from|last|this|next|early|late|mid)\s+may\b|\bmay\s+(?:19|20)\d{2}\b|\bmay\s+(?:last|this)\b/;
 const ABBR = { jan: 0, feb: 1, apr: 3, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 }; // "mar" and "may" are too ambiguous as abbreviations
 const ABBR_RE = /\b(jan|feb|apr|jun|jul|aug|sept?|oct|nov|dec)\b/;
 const SEASONS = { spring: [2, 3], summer: [5, 3], autumn: [8, 3], fall: [8, 3], winter: [11, 3] }; // [start month, length in months]
-const DAY = 864e5;
 
 const label = (from, to) => {
   const last = new Date(to.getTime() - 1);
-  const month = (d) => d.toLocaleString('en', { month: 'long', year: 'numeric' });
-  if (from.getDate() === 1 && to.getDate() === 1 && (to.getMonth() - from.getMonth() + 12 * (to.getFullYear() - from.getFullYear())) === 1) return month(from);
+  if (from.getDate() === 1 && to.getDate() === 1 && (to.getMonth() - from.getMonth() + 12 * (to.getFullYear() - from.getFullYear())) === 1) return formatMonthYear(from);
   if (from.getMonth() === 0 && from.getDate() === 1 && to.getMonth() === 0 && to.getDate() === 1 && to.getFullYear() - from.getFullYear() === 1) return String(from.getFullYear());
-  const short = (d) => d.toLocaleString('en', { month: 'short', day: 'numeric', year: 'numeric' });
-  return `${short(from)} – ${short(last)}`;
+  return `${formatShortDate(from)} – ${formatShortDate(last)}`;
 };
 const range = (from, to, text) => ({ from, to, label: text || label(from, to) });
-const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const monthRange = (y, m) => range(new Date(y, m, 1), new Date(y, m + 1, 1));
 
 export const monthIndexIn = (t) => {
-  for (let i = 0; i < MONTHS.length; i++) {
+  for (let i = 0; i < MONTHS_LONG.length; i++) {
     if (MONTH_RES[i].test(t)) {
       if (i === 4 && !MAY_CONTEXT_RE.test(t)) continue; // "may I see…" is not a month
       return i;
@@ -112,6 +108,6 @@ export function parseTimeRange(text, now = new Date(), { future = false } = {}) 
   return shifted === r ? r : range(shifted.from, shifted.to, label(shifted.from, shifted.to));
 }
 
-export const DEFAULT_PLAN_DAYS = 14;
+export const DEFAULT_PLAN_DAYS = AI_LIMITS.defaultPlanDays;
 export const defaultPlanRange = (now = new Date()) => range(startOfDay(now), addDays(startOfDay(now), DEFAULT_PLAN_DAYS), `Next ${DEFAULT_PLAN_DAYS} days`);
-export const dayMs = DAY;
+export const dayMs = DAY_MS;

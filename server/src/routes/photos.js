@@ -11,10 +11,11 @@ import { getSettings } from '../settings.js';
 import { startJob } from '../ai/jobs.js';
 import { bad, dateRange, isObjectId } from './util.js';
 import { isSafePhotoFolder } from '../security.js';
+import { MEDIA_LIMITS } from '../config.js';
 
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|tiff?|avif)$/i;
 
-const PAGE_SIZE = 60;
+const PAGE_SIZE = MEDIA_LIMITS.pageSize;
 
 async function photoFilter(q) {
   const { year, month, person, from, to } = q;
@@ -24,7 +25,10 @@ async function photoFilter(q) {
     const start = month ? new Date(y, Number(month) - 1, 1) : new Date(y, 0, 1);
     filter.takenAt = { $gte: start, $lt: month ? new Date(y, Number(month), 1) : new Date(y + 1, 0, 1) };
   }
-  if (person) filter._id = { $in: await FaceTag.distinct('photo', { person }) };
+  if (person) {
+    if (!isObjectId(person)) throw bad('Invalid person filter.');
+    filter._id = { $in: await FaceTag.distinct('photo', { person }) };
+  }
   return filter;
 }
 
@@ -119,7 +123,7 @@ export function photoRoutes(ctx) {
     if (!isObjectId(req.params.id)) throw bad('Person not found', 404);
     const tag = await FaceTag.findOne({ person: req.params.id }).sort({ confirmed: -1, source: 1 }).populate('photo', 'hash').lean();
     if (!tag?.photo) throw bad('No photo for this person', 404);
-    res.set('Cache-Control', 'private, max-age=300').type('image/jpeg').send(await faceAvatar(thumbPath(ctx.dataDir, tag.photo.hash), tag.box));
+    res.set('Cache-Control', `private, max-age=${MEDIA_LIMITS.faceCacheSeconds}`).type('image/jpeg').send(await faceAvatar(thumbPath(ctx.dataDir, tag.photo.hash), tag.box));
   });
   r.patch('/people/:id', async (req, res) => res.json(await renamePerson(req.params.id, String(req.body?.name || ''))));
   r.delete('/people/:id', async (req, res) => { await deletePerson(req.params.id); res.json({ ok: true }); });
@@ -141,8 +145,8 @@ export function photoRoutes(ctx) {
   r.get('/photos/:id/thumb', async (req, res) => {
     const photo = isObjectId(req.params.id) && await Photo.findById(req.params.id, 'hash').lean();
     if (!photo) throw bad('Photo not found', 404);
-    // Thumbnails are content-addressed by SHA-1 hash, so they can be cached privately.
-    res.set('Cache-Control', 'private, max-age=86400, immutable').sendFile(thumbPath(ctx.dataDir, photo.hash));
+    // Thumbnails are content-addressed by SHA-256 hash, so they can be cached privately.
+    res.set('Cache-Control', `private, max-age=${MEDIA_LIMITS.thumbCacheSeconds}, immutable`).sendFile(thumbPath(ctx.dataDir, photo.hash));
   });
   r.get('/photos/:id/file', async (req, res) => {
     const photo = isObjectId(req.params.id) && await Photo.findById(req.params.id, 'path').lean();

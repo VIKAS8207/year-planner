@@ -1,7 +1,9 @@
 // Pluggable LLM engine. complete(messages, {json}) -> string.
-const fail = (message, status = 502) => Object.assign(new Error(message), { status });
+import { AI_LIMITS } from '../config.js';
+import { httpError } from '../lib/errors.js';
+import { isSafeOllamaHost } from '../security.js';
 
-const REQUEST_TIMEOUT_MS = 60_000;
+const fail = (message, status = 502) => httpError(message, status);
 
 async function post(url, headers, body, label) {
   let res;
@@ -10,7 +12,7 @@ async function post(url, headers, body, label) {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(AI_LIMITS.requestTimeoutMs),
     });
   } catch (e) {
     throw fail(`Could not reach ${label} (${e.cause?.code || e.message}).`);
@@ -46,7 +48,12 @@ export class OpenAIProvider {
 }
 
 export class OllamaProvider {
-  constructor({ host, model }) { this.name = 'ollama'; this.host = host.replace(/\/$/, ''); this.model = model; }
+  constructor({ host, model }) {
+    if (!isSafeOllamaHost(host)) throw fail('Ollama host must be an http(s) loopback URL (or set ALLOW_REMOTE_OLLAMA=1).', 400);
+    this.name = 'ollama';
+    this.host = host.replace(/\/$/, '');
+    this.model = model;
+  }
   async complete(messages) {
     const j = await post(`${this.host}/api/chat`, {}, { model: this.model, messages, stream: false }, `Ollama at ${this.host} (is it running, and is "${this.model}" pulled?)`);
     return j.message?.content || '';

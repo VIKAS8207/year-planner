@@ -11,8 +11,8 @@ export function usageRoutes(ctx) {
     const { year, from, to, prevFrom } = periodRange(req.query);
     const [settings, cur, prev] = await Promise.all([
       getSettings(),
-      UsageSession.find({ start: { $gte: from, $lt: to }, ...(req.query.app && { app: req.query.app }) }).lean(),
-      UsageSession.find({ start: { $gte: prevFrom, $lt: from } }).lean(),
+      UsageSession.find({ start: { $gte: from, $lt: to }, ...(req.query.app && { app: req.query.app }) }, 'app start end').lean(),
+      UsageSession.find({ start: { $gte: prevFrom, $lt: from } }, 'start end').lean(),
     ]);
     res.json({ year, stats: usageStats(cur, { overrides: settings.usageCategories, prev, from, to }) });
   });

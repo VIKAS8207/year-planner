@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { api, downloadIcs, tomorrowNineAm } from '../api.js';
+import { fmtDateTime as when, toLocalInput } from '../lib/dates.js';
 import { useAsync } from '../hooks.js';
 import { Async, Button, Card, Chip, EmptyState, PageHeader, Tabs } from '../components/ui.jsx';
 import { ExportIcon } from '../components/icons.js';
 import PlanList from '../ask/PlanList.jsx';
 import { useToast } from '../components/toast.jsx';
-
-const toLocalInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-const when = (d) => new Date(d).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' });
 
 function NewReminder({ onCreated }) {
   const [text, setText] = useState('');

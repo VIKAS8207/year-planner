@@ -29,7 +29,7 @@ export function fold(line) {
   return out.map((l, i) => (i ? ` ${l}` : l)).join(CRLF);
 }
 
-export const stableUid = (...parts) => `${crypto.createHash('sha1').update(parts.join('|')).digest('hex').slice(0, 24)}@yearreflector.local`;
+export const stableUid = (...parts) => `${crypto.createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 24)}@yearreflector.local`;
 
 export function buildIcs(events, { now = new Date(), name = 'YearReflector' } = {}) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//YearReflector//Plans//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${escapeText(name)}`];

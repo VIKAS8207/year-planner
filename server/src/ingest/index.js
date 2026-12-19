@@ -4,10 +4,13 @@ import { Entry, CalEvent, Listening, SearchQuery, ImportLog, reserveRefs } from 
 import { parseIcs } from './ics.js';
 import { parseMarkdown, hashEntry } from './markdown.js';
 import { parseDayOne } from './dayone.js';
-import { looksLikeSpotify, parseSpotifyRows, parseSpotifyCsv } from './spotify.js';
+import { parseSpotifyRows, parseSpotifyCsv, looksLikeSpotify } from './spotify.js';
 import { looksLikeTakeout, parseTakeoutRows, assertNotHtml } from './takeout.js';
+import { UPLOAD_LIMITS } from '../config.js';
+import { isSafeZipEntryName } from '../security.js';
+import { httpError } from '../lib/errors.js';
 
-const CHUNK = 5000;
+const CHUNK = UPLOAD_LIMITS.chunkSize;
 // One row per importable collection: where it lives and which field dedupes it.
 const KINDS = [
   { name: 'entries', Model: Entry, id: 'hash', refPrefix: 'E' },
@@ -63,8 +66,17 @@ export function parseUploads(files) {
       } else if (ext === '.html') {
         assertNotHtml(buffer.toString('utf8'));
       } else if (ext === '.zip') {
-        for (const z of new AdmZip(buffer).getEntries()) {
-          if (!z.isDirectory && !z.entryName.includes('.obsidian/')) handle(`${name}/${z.entryName}`, z.getData(), z.header.time);
+        const zip = new AdmZip(buffer);
+        const zipEntries = zip.getEntries();
+        if (zipEntries.length > UPLOAD_LIMITS.maxZipEntries) throw new Error(`Zip has too many files (max ${UPLOAD_LIMITS.maxZipEntries})`);
+        let totalBytes = 0;
+        for (const z of zipEntries) {
+          if (z.isDirectory || z.entryName.includes('.obsidian/')) continue;
+          if (!isSafeZipEntryName(z.entryName)) { res.skipped.push({ name: `${name}/${z.entryName}`, reason: 'Unsafe path in zip archive' }); continue; }
+          totalBytes += z.header?.size || 0;
+          if (totalBytes > UPLOAD_LIMITS.maxZipTotalBytes) throw new Error('Zip uncompressed size exceeds safety limit');
+          const data = z.getData();
+          handle(`${name}/${z.entryName}`, data, z.header.time);
         }
       } else {
         res.skipped.push({ name, reason: `Unsupported file type ${ext || '(none)'}` });
@@ -78,18 +90,17 @@ export function parseUploads(files) {
   return res;
 }
 
-// ---- dedupe against the database -----------------------------------------
+// ---- dedupe against the database (parallel across collections) -----------
 async function findFresh(parsed) {
-  const out = {};
-  for (const { name, Model, id } of KINDS) {
+  const entries = await Promise.all(KINDS.map(async ({ name, Model, id }) => {
     const unique = [...new Map(parsed[name].map((r) => [r[id], r])).values()];
+    if (!unique.length) return [name, { found: 0, fresh: [] }];
     const existing = new Set();
-    for (const ids of chunks(unique.map((r) => r[id]))) {
-      (await Model.find({ [id]: { $in: ids } }, id).lean()).forEach((d) => existing.add(d[id]));
-    }
-    out[name] = { found: parsed[name].length, fresh: unique.filter((r) => !existing.has(r[id])) };
-  }
-  return out;
+    const idBatches = await Promise.all(chunks(unique.map((r) => r[id])).map((ids) => Model.find({ [id]: { $in: ids } }, id).lean()));
+    for (const batch of idBatches) for (const d of batch) existing.add(d[id]);
+    return [name, { found: parsed[name].length, fresh: unique.filter((r) => !existing.has(r[id])) }];
+  }));
+  return Object.fromEntries(entries);
 }
 
 const countsOf = (fresh) => Object.fromEntries(Object.entries(fresh).map(([k, v]) => [k, { found: v.found, new: v.fresh.length, duplicates: v.found - v.fresh.length }]));
@@ -129,8 +140,8 @@ export async function commitImport(parsed, name = 'upload') {
 
 export async function addManualEntry({ title = '', body, timestamp, tags = [] }) {
   const ts = timestamp ? new Date(timestamp) : new Date();
-  if (!body?.trim()) throw Object.assign(new Error('Entry body is empty'), { status: 400 });
-  if (Number.isNaN(ts.getTime())) throw Object.assign(new Error('Invalid date'), { status: 400 });
+  if (!body?.trim()) throw httpError('Entry body is empty', 400);
+  if (Number.isNaN(ts.getTime())) throw httpError('Invalid date', 400);
   const hash = hashEntry(ts, body);
   const dup = await Entry.findOne({ hash });
   if (dup) return dup;

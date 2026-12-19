@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, fmtDay, photoUrl, isoDate } from '../api.js';
+import { mondayOfThisWeek } from '../lib/dates.js';
 import { useAsync } from '../hooks.js';
 import { Async, Card, Chip, DarkBanner, EmptyState, PageHeader, Skeleton, StatCard } from '../components/ui.jsx';
 import { Lightbox } from '../components/Lightbox.jsx';
@@ -9,17 +10,16 @@ import YearOverview from './YearOverview.jsx';
 import AskBox from '../ask/AskBox.jsx';
 import { EntryIcon, EventIcon } from '../components/icons.js';
 
-const mondayOfThisWeek = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); d.setHours(0, 0, 0, 0); return d; };
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const ONBOARDED = 'yr.onboarded';
 
 function TodayStats({ year }) {
-  const week = useAsync(() => api.get(`/entries?from=${isoDate(mondayOfThisWeek())}&limit=500`), []);
+  const week = useAsync(() => api.get(`/entries/count?from=${isoDate(mondayOfThisWeek())}`), []);
   const music = useAsync(() => api.get(`/music/stats?year=${year}`), [year]);
   const usage = useAsync(() => api.get(`/usage/stats?year=${year}`), [year]);
   return (
     <div className="grid">
-      <StatCard label="Entries this week" value={week.data?.length ?? '–'} />
+      <StatCard label="Entries this week" value={week.data?.count ?? '–'} />
       <StatCard label={`Hours tracked in ${year}`} value={usage.data?.stats.hours ?? '–'} delta={usage.data?.stats.deltaPct} />
       <StatCard label={`Hours listened in ${year}`} value={music.data?.stats.hours ?? '–'} delta={music.data?.stats.deltaPct} />
       <StatCard label="Top app" value={usage.data?.stats.topApps[0]?.app ?? '–'} sub={usage.data?.stats.topApps[0] && `${usage.data.stats.topApps[0].hours} h this year`} />
@@ -34,7 +34,7 @@ function HealthChips() {
   const sampler = health.data;
   const sent = (folders.data || []).reduce((n, f) => n + f.sentCount, 0);
   return (
-    <div className="chips" aria-label="Data health">
+    <div className="chips" role="group" aria-label="Data health">
       {sampler && <Chip tone={sampler.status === 'ok' ? 'chip-ok' : sampler.status === 'needs-permission' ? 'chip-bad' : 'chip-off'}>Screen time: {sampler.status}</Chip>}
       {folders.data && <Chip tone={sent ? 'chip-bad' : 'chip-ok'}>{sent} thumbnails sent to Gemini</Chip>}
       {settings.data && <Chip tone={settings.data.redact ? 'chip-ok' : 'chip-bad'}>Redaction {settings.data.redact ? 'on' : 'off'}</Chip>}

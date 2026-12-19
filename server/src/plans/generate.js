@@ -2,9 +2,11 @@ import { fetchRange, selectEvidence, evidenceText } from '../ai/retrieve.js';
 import { makeRedactor } from '../ai/redact.js';
 import { computeStats, statsToMarkdown } from '../stats/compute.js';
 import { validatePlan } from './validate.js';
+import { AI_LIMITS } from '../config.js';
+import { DAY_MS, dayKey } from '../lib/dates.js';
 
-const LOOKBACK_DAYS = 90;
-const DAY = 864e5;
+const LOOKBACK_DAYS = AI_LIMITS.planLookbackDays;
+const DAY = DAY_MS;
 const SYSTEM = `You draft a short, realistic plan from one person's real data. Use ONLY the STATS and EVIDENCE given.
 Return ONLY JSON: {"title": string, "steps": [{"text": string, "why": string, "dueAt": "YYYY-MM-DD"}]}.
 Rules: at most 8 steps; every dueAt must fall inside the WINDOW; "why" must name the stat or evidence id ([S], [E12], [V7]) that motivates the step; no generic advice, no medical claims.`;
@@ -25,7 +27,7 @@ export function cannedPlan({ goal, window, stats }) {
     title: `Plan: ${goal.replace(/^plan\s+(?:a|an|for|my)?\s*/i, '').trim() || 'a better period'}`.slice(0, 120),
     steps: templates.slice(0, n).map(([text, why], i) => {
       const day = new Date(window.from.getFullYear(), window.from.getMonth(), window.from.getDate() + Math.floor((i * (days - 1)) / Math.max(1, n - 1)));
-      return { text, why, dueAt: `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}` };
+      return { text, why, dueAt: dayKey(day) };
     }),
   };
 }

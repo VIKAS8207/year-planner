@@ -3,8 +3,9 @@ import { Photo, PhotoFolder } from '../models.js';
 import { detectFaces, BATCH_SIZE } from '../ai/gemini.js';
 import { thumbPath } from '../ingest/photos.js';
 import { recordFaces } from './faces.js';
+import { httpError } from '../lib/errors.js';
 
-const fail = (message, status) => Object.assign(new Error(message), { status });
+const fail = httpError;
 const pending = (folderPath) => ({ folder: folderPath, taggedAt: null });
 
 // What the consent dialog shows before anything is sent.

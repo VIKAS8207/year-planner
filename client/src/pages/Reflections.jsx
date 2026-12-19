@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, fmtDate } from '../api.js';
+import { pad2 } from '../lib/dates.js';
 import { useAsync, useJob } from '../hooks.js';
 import { Async, Banner, Card, EmptyState, PageHeader, ProgressBar, Select } from '../components/ui.jsx';
 import { Md, SourcePanel } from '../components/Md.jsx';
 import { ArrowLeftIcon } from '../components/icons.js';
-
-const pad2 = (n) => String(n).padStart(2, '0');
 
 function Generator({ onDone }) {
   const [form, setForm] = useState({ kind: 'year', year: new Date().getFullYear(), month: '01', quarter: '1', theme: '' });
@@ -60,13 +59,12 @@ function Viewer({ id }) {
 }
 
 function List() {
-  const navigate = useNavigate();
   const list = useAsync(() => api.get('/reflections'), []);
   return (
     <Async state={list} isEmpty={(r) => !r.length} empty={<EmptyState title="No reflections yet">Import data, then press Generate.</EmptyState>}>
       {(rows) => (
         <table><caption className="sr-only">Saved reflections</caption><thead><tr><th scope="col">Period</th><th scope="col">Type</th><th scope="col">Engine</th><th scope="col">Created</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead><tbody>{rows.map((r) => (
-          <tr key={r._id}><td><a href={`/reflections/${r._id}`} onClick={(e) => { e.preventDefault(); navigate(`/reflections/${r._id}`); }}>{r.label}{r.theme ? ` · ${r.theme}` : ''}</a></td><td>{r.kind}</td><td>{r.provider} · {r.model}</td><td>{fmtDate(r.createdAt)}</td>
+          <tr key={r._id}><td><Link to={`/reflections/${r._id}`}>{r.label}{r.theme ? ` · ${r.theme}` : ''}</Link></td><td>{r.kind}</td><td>{r.provider} · {r.model}</td><td>{fmtDate(r.createdAt)}</td>
             <td><button className="ghost sm" onClick={async () => { await api.del(`/reflections/${r._id}`); list.reload(); }}>Delete</button></td></tr>
         ))}</tbody></table>
       )}

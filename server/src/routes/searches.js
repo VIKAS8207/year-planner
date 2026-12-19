@@ -9,7 +9,10 @@ export function searchRoutes(ctx) {
   const r = express.Router();
   const load = async (query) => {
     const { year, from, to, prevFrom } = periodRange(query);
-    const [cur, prev] = await Promise.all([SearchQuery.find({ ts: { $gte: from, $lt: to } }).lean(), SearchQuery.find({ ts: { $gte: prevFrom, $lt: from } }).lean()]);
+    const [cur, prev] = await Promise.all([
+      SearchQuery.find({ ts: { $gte: from, $lt: to } }, 'q ts').lean(),
+      SearchQuery.find({ ts: { $gte: prevFrom, $lt: from } }, 'ts').lean(),
+    ]);
     return { year, queries: cur, stats: searchStats(cur, prev) };
   };
 

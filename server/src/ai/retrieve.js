@@ -1,15 +1,15 @@
 import { Entry, CalEvent } from '../models.js';
-import { dayKey, words, snippet, findIntents } from '../stats/compute.js';
+import { words, snippet, findIntents } from '../stats/compute.js';
+import { dayKey, hm, inDateRange } from '../lib/dates.js';
+import { containsRe } from '../lib/regex.js';
 
 const MOOD = /\b(tired|exhausted|stressed|anxious|overwhelmed|happy|proud|excited|grateful|energi[sz]ed|burnout|frustrated|calm)\b/i;
 const INTENT = /\b(goal|resolution|this year|year of|i want to|i will|plan to|i need to|i should)\b/i;
-const pad = (n) => String(n).padStart(2, '0');
-const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 export async function fetchRange(from, to) {
   const [entries, events] = await Promise.all([
-    Entry.find({ timestamp: { $gte: from, $lt: to } }).sort({ timestamp: 1 }).lean(),
-    CalEvent.find({ start: { $gte: from, $lt: to } }).sort({ start: 1 }).lean(),
+    Entry.find(inDateRange('timestamp', from, to)).sort({ timestamp: 1 }).lean(),
+    CalEvent.find(inDateRange('start', from, to)).sort({ start: 1 }).lean(),
   ]);
   return { entries, events };
 }
@@ -57,17 +57,18 @@ export function intentText(entries, redact) {
   return { intents, text: intents.map((i) => `[${i.ref}] ${i.date} ${redact(i.text)}`).join('\n'), shown: new Set(intents.map((i) => i.ref)) };
 }
 
-// Chat / theme retrieval: Mongo text index over entries + keyword match on events.
+// Chat / theme retrieval: Mongo text index over entries + escaped keyword match on events.
 export async function searchEvidence(query, { from, to, maxEntries = 12, maxEvents = 8 } = {}) {
-  const range = from && to ? { timestamp: { $gte: from, $lt: to } } : {};
+  const range = from && to ? inDateRange('timestamp', from, to) : {};
   let entries = await Entry.find({ $text: { $search: query }, ...range }, { score: { $meta: 'textScore' } }).sort({ score: { $meta: 'textScore' } }).limit(maxEntries).lean();
   const terms = words(query).filter((w) => w.length > 3).slice(0, 6);
-  if (!entries.length && terms.length) {
-    entries = await Entry.find({ $or: terms.map((t) => ({ body: new RegExp(t, 'i') })), ...range }).limit(maxEntries).lean();
+  const regexes = terms.map((t) => containsRe(t));
+  if (!entries.length && regexes.length) {
+    entries = await Entry.find({ $or: regexes.map((re) => ({ body: re })), ...range }).limit(maxEntries).lean();
   }
-  const evRange = from && to ? { start: { $gte: from, $lt: to } } : {};
-  const events = terms.length
-    ? await CalEvent.find({ $or: terms.flatMap((t) => [{ summary: new RegExp(t, 'i') }, { description: new RegExp(t, 'i') }]), ...evRange }).sort({ start: 1 }).limit(200).lean()
+  const evRange = from && to ? inDateRange('start', from, to) : {};
+  const events = regexes.length
+    ? await CalEvent.find({ $or: regexes.flatMap((re) => [{ summary: re }, { description: re }]), ...evRange }).sort({ start: 1 }).limit(200).lean()
     : [];
   return selectEvidence({ entries: entries.sort((a, b) => a.timestamp - b.timestamp), events }, { maxEntries, maxEvents });
 }

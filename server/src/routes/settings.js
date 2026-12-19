@@ -3,8 +3,10 @@ import { Entry, CalEvent, Reflection, ChatMsg, Listening, SearchQuery, UsageSess
 import { getSettings, publicSettings, saveSettings } from '../settings.js';
 import { makeRedactor } from '../ai/redact.js';
 import { evidenceText } from '../ai/retrieve.js';
+import { QUERY_LIMITS } from '../config.js';
 
-const PREVIEW_SCAN = { entries: 1000, events: 300 };
+const MAX_CHANGED_PREVIEW = 6;
+const MAX_SAMPLE_PREVIEW = 8;
 const EXPORTED = { entries: Entry, events: CalEvent, reflections: Reflection, chat: ChatMsg, listening: Listening, searches: SearchQuery, usage: UsageSession, photos: Photo, people: Person, faceTags: FaceTag, birthdays: Birthday, reminders: Reminder, photoFolders: PhotoFolder, plans: Plan };
 
 export function settingsRoutes(ctx) {
@@ -26,11 +28,25 @@ export function settingsRoutes(ctx) {
     if (req.body?.text) {
       sample = [{ ref: 'sample', original: String(req.body.text), sent: redactor.redact(String(req.body.text)) }];
     } else {
-      const [entries, events] = await Promise.all([Entry.find().sort({ timestamp: -1 }).limit(PREVIEW_SCAN.entries).lean(), CalEvent.find().sort({ start: -1 }).limit(PREVIEW_SCAN.events).lean()]);
+      const [entries, events] = await Promise.all([
+        Entry.find().sort({ timestamp: -1 }).limit(QUERY_LIMITS.previewEntries).lean(),
+        CalEvent.find().sort({ start: -1 }).limit(QUERY_LIMITS.previewEvents).lean(),
+      ]);
       const text = evidenceText({ entries, eventGroups: events.map((first) => ({ first, count: 1, hours: 0 })) }, (t) => t).text;
-      const all = text.split('\n').map((line) => ({ ref: line.slice(1, line.indexOf(']')), original: line, sent: redactor.redact(line) }));
-      const changed = all.filter((x) => x.sent !== x.original);
-      sample = [...changed.slice(0, 6), ...all.filter((x) => x.sent === x.original).slice(0, Math.max(2, 8 - changed.length))];
+      const changed = [];
+      const unchanged = [];
+      for (const line of text.split('\n')) {
+        if (!line) continue;
+        const ref = line.slice(1, line.indexOf(']'));
+        const sent = redactor.redact(line);
+        if (sent !== line) {
+          if (changed.length < MAX_CHANGED_PREVIEW) changed.push({ ref, original: line, sent });
+        } else if (unchanged.length < MAX_SAMPLE_PREVIEW) {
+          unchanged.push({ ref, original: line, sent });
+        }
+        if (changed.length >= MAX_CHANGED_PREVIEW && unchanged.length >= 2) break;
+      }
+      sample = [...changed, ...unchanged.slice(0, Math.max(2, MAX_SAMPLE_PREVIEW - changed.length))];
     }
     res.json({ enabled: settings.redact, counts: redactor.counts, sample, note: 'Only these patterns and the names you list are scrubbed. Review the "sent" column before enabling a cloud provider.' });
   });

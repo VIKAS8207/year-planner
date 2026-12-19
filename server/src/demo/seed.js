@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -41,10 +42,12 @@ async function seedPhotos(ctx) {
     const dir = path.join(root, slug(name));
     await fs.mkdir(dir, { recursive: true });
     for (const p of D.photos.filter((x) => x.folder === name)) {
+      const target = path.join(dir, p.file);
+      if (existsSync(target)) continue;
       const [r, g, b] = p.color;
       const image = sharp({ create: { width: 640, height: 480, channels: 3, background: { r, g, b } } }).jpeg();
-      await (p.guessed ? image : image.withExif({ IFD2: { DateTimeOriginal: exifDate(p.takenAt) } })).toFile(path.join(dir, p.file));
-      if (p.guessed) await fs.utimes(path.join(dir, p.file), p.takenAt, p.takenAt);
+      await (p.guessed ? image : image.withExif({ IFD2: { DateTimeOriginal: exifDate(p.takenAt) } })).toFile(target);
+      if (p.guessed) await fs.utimes(target, p.takenAt, p.takenAt);
     }
     const real = await fs.realpath(dir);
     await PhotoFolder.updateOne({ path: real }, { $setOnInsert: { path: real } }, { upsert: true });

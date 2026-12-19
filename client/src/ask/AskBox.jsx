@@ -70,11 +70,11 @@ export default function AskBox({ initial = '' }) {
         <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_LENGTH} aria-label="Ask your year" placeholder='Try "photos from last March" or "plan a better week" (press / to focus)' />
         <Button type="submit" disabled={!text.trim() || Boolean(busyMode)}>{busyMode ? 'Working…' : 'Ask'}</Button>
       </form>
-      <div className="chips ask-chips" aria-label="Example questions">
+      <div className="chips ask-chips" role="group" aria-label="Example questions">
         {examples.map((x) => <button key={x} type="button" className="ghost sm" onClick={() => submit(x)}>{x}</button>)}
       </div>
       {recent.length > 0 && (
-        <div className="chips ask-chips" aria-label="Recent questions">
+        <div className="chips ask-chips" role="group" aria-label="Recent questions">
           <span className="muted small">Recent:</span>
           {recent.slice(0, 4).map((x) => <button key={x} type="button" className="ghost sm" onClick={() => submit(x)}>{x}</button>)}
           <button type="button" className="ghost sm" onClick={() => { clearRecent(); setRecent([]); }}>Clear</button>

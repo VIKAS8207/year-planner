@@ -1,12 +1,12 @@
 import { Photo, CalEvent, Entry } from '../models.js';
+import { isLeap, pad2 } from '../lib/dates.js';
 
-const pad = (n) => String(n).padStart(2, '0');
-export const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+export { isLeap };
 export const localTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 // "MM-DD" keys that count as "this day" for `date`. A Feb 29 memory shows on Feb 28 in non-leap years.
 export function monthDayKeys(date) {
-  const keys = [`${pad(date.getMonth() + 1)}-${pad(date.getDate())}`];
+  const keys = [`${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`];
   if (keys[0] === '02-28' && !isLeap(date.getFullYear())) keys.push('02-29');
   return keys;
 }

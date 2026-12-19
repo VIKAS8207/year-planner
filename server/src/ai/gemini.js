@@ -1,5 +1,9 @@
 // Gemini vision client for face tagging. Only ever receives downscaled, metadata-free thumbnails.
-export const BATCH_SIZE = 20;
+import { AI_LIMITS } from '../config.js';
+import { httpError } from '../lib/errors.js';
+import { isSafeModelName } from '../security.js';
+
+export const BATCH_SIZE = AI_LIMITS.geminiBatchSize;
 
 const PROMPT = `You detect faces in photos. For each image (identified by its "Image id"), return every clearly visible face.
 Reply with strict JSON only: {"images":[{"id":"<image id>","faces":[{"box":[x,y,w,h],"label":"<label>"}]}]}
@@ -23,22 +27,21 @@ export function parseFaces(text, validIds) {
   return out;
 }
 
-const REQUEST_TIMEOUT_MS = 60_000;
-
 // images: [{ id, data: Buffer (JPEG) }], at most BATCH_SIZE. Returns Map(id -> faces[]).
 export async function detectFaces({ apiKey, model, images, fetchImpl = fetch }) {
-  if (!apiKey) throw Object.assign(new Error('No Gemini API key. Add one in Settings (or set GEMINI_API_KEY).'), { status: 400 });
+  if (!apiKey) throw httpError('No Gemini API key. Add one in Settings (or set GEMINI_API_KEY).', 400);
+  if (!isSafeModelName(model)) throw httpError('Invalid Gemini model name.', 400);
   if (images.length > BATCH_SIZE) throw new Error(`At most ${BATCH_SIZE} images per Gemini call`);
   const parts = [{ text: PROMPT }, ...images.flatMap((img) => [{ text: `Image id: ${img.id}` }, { inlineData: { mimeType: 'image/jpeg', data: img.data.toString('base64') } }])];
-  const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(AI_LIMITS.requestTimeoutMs),
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(`Gemini returned ${res.status}: ${body.error?.message || 'request failed'}`), { status: 502 });
+  if (!res.ok) throw httpError(`Gemini returned ${res.status}: ${body.error?.message || 'request failed'}`, 502);
   const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('');
-  if (!text) throw Object.assign(new Error('Gemini returned no content'), { status: 502 });
+  if (!text) throw httpError('Gemini returned no content', 502);
   return parseFaces(text, new Set(images.map((i) => i.id)));
 }

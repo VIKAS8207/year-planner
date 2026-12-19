@@ -1,12 +1,14 @@
 import multer from 'multer';
 import { getSettings } from '../settings.js';
 import { getProvider } from '../ai/providers.js';
+import { UPLOAD_LIMITS } from '../config.js';
+import { httpError } from '../lib/errors.js';
+import { isObjectId } from '../lib/strings.js';
 
-export const bad = (message, status = 400) => Object.assign(new Error(message), { status });
+export const bad = httpError;
+export { isObjectId };
 
-export const isObjectId = (id) => /^[a-f0-9]{24}$/i.test(String(id || ''));
-
-export const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 200 * 1024 * 1024, files: 2000 } });
+export const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: UPLOAD_LIMITS.maxFileBytes, files: UPLOAD_LIMITS.maxFiles } });
 
 // multer decodes names as latin1; folder uploads carry unicode paths.
 export const uploadedFiles = (req) => (req.files || []).map((f) => ({ name: Buffer.from(f.originalname, 'latin1').toString('utf8'), buffer: f.buffer }));
@@ -16,7 +18,21 @@ export function yearRange(year) {
   return { year: y, from: new Date(y, 0, 1), to: new Date(y + 1, 0, 1), prevFrom: new Date(y - 1, 0, 1) };
 }
 
-export const dateRange = (field, from, to) => (from || to ? { [field]: { ...(from && { $gte: new Date(from) }), ...(to && { $lt: new Date(to) }) } } : {});
+export function dateRange(field, from, to) {
+  if (!from && !to) return {};
+  const cond = {};
+  if (from) {
+    const d = new Date(from);
+    if (Number.isNaN(+d)) throw bad('Invalid "from" date.');
+    cond.$gte = d;
+  }
+  if (to) {
+    const d = new Date(to);
+    if (Number.isNaN(+d)) throw bad('Invalid "to" date.');
+    cond.$lt = d;
+  }
+  return { [field]: cond };
+}
 
 export async function pickProvider(ctx) {
   const settings = await getSettings();

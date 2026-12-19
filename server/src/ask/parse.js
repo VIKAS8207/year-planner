@@ -1,8 +1,9 @@
 import { parseTimeRange, monthIndexIn, defaultPlanRange } from './timeRange.js';
 import { detectMode, detectSources, extractQuery } from './sources.js';
+import { AI_LIMITS } from '../config.js';
+import { MONTHS_LONG } from '../lib/dates.js';
 
-export const MAX_ASK_LENGTH = 500;
-const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+export const MAX_ASK_LENGTH = AI_LIMITS.maxAskLength;
 
 // "compare march this year vs last year": the right-hand side inherits the month from the left when it has none.
 function parseComparison(text, now) {
@@ -11,7 +12,7 @@ function parseComparison(text, now) {
   const a = parseTimeRange(left, now);
   const month = monthIndexIn(left.toLowerCase());
   let b = parseTimeRange(right, now);
-  if (b && month >= 0 && monthIndexIn(right.toLowerCase()) < 0) b = parseTimeRange(`${MONTH_NAMES[month]} ${right}`, now);
+  if (b && month >= 0 && monthIndexIn(right.toLowerCase()) < 0) b = parseTimeRange(`${MONTHS_LONG[month]} ${right}`, now);
   return a && b ? { a, b } : null;
 }
 

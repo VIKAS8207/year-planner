@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, fmtDate, fmtTime, isoDate, photoUrl } from '../api.js';
+import { fmtMonthYear } from '../lib/dates.js';
 import { useAsync, useDebounced, useRangeFilter } from '../hooks.js';
 import { Async, Card, EmptyState, FilterChip, PageHeader, Select } from '../components/ui.jsx';
 import { SourcePanel } from '../components/Md.jsx';
 import { Lightbox } from '../components/Lightbox.jsx';
 import { useToast } from '../components/toast.jsx';
 
-const monthOf = (d) => new Date(d).toLocaleString('en', { month: 'long', year: 'numeric' });
 const groupByMonth = (items) => items.reduce((groups, it) => {
-  const key = monthOf(it.at);
+  const key = fmtMonthYear(it.at);
   (groups.at(-1)?.key === key ? groups.at(-1) : groups[groups.push({ key, list: [] }) - 1]).list.push(it);
   return groups;
 }, []);

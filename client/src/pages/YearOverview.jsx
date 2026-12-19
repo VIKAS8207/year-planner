@@ -1,18 +1,21 @@
+import { useMemo } from 'react';
 import { api } from '../api.js';
+import { pad2 } from '../lib/dates.js';
 import { useAsync } from '../hooks.js';
 import { Async, Banner, Card, EmptyState, StatCard } from '../components/ui.jsx';
 import { MONTHS } from '../components/Chart.jsx';
 
-const pad = (n) => String(n).padStart(2, '0');
 const heatLevel = (h) => (h === 0 ? '' : h < 1.5 ? 'l1' : h < 3 ? 'l2' : h < 5 ? 'l3' : 'l4');
 
 function Heatmap({ year, daily }) {
-  const cells = Array(new Date(year, 0, 1).getDay()).fill(null);
-  for (let d = new Date(year, 0, 1); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
-    const key = `${year}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    cells.push({ key, ...(daily[key] || { hours: 0, events: 0, entries: 0 }) });
-  }
-  const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+  const weeks = useMemo(() => {
+    const cells = Array(new Date(year, 0, 1).getDay()).fill(null);
+    for (let d = new Date(year, 0, 1); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
+      const key = `${year}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      cells.push({ key, ...(daily[key] || { hours: 0, events: 0, entries: 0 }) });
+    }
+    return Array.from({ length: Math.ceil(cells.length / 7) }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+  }, [year, daily]);
   return (
     <>
       <div className="heat" role="img" aria-label={`Calendar heatmap of ${year}: meeting hours per day, with journal days outlined. Totals are in the cards above.`}>
@@ -49,10 +52,10 @@ export default function YearOverview({ year }) {
           <Card title="Year at a glance"><Heatmap year={year} daily={s.daily} /></Card>
           <div className="cols">
             <Card title="Journal entries by month">
-              <div className="mini" role="img" aria-label="Journal entries per month">{MONTHS.map((m, i) => { const v = s.journal.byMonth[`${year}-${pad(i + 1)}`] || 0; return <div key={m}><span style={{ height: `${(v / maxEntries) * 100}%` }} title={`${v} entries`} />{m}</div>; })}</div>
+              <div className="mini" role="img" aria-label="Journal entries per month">{MONTHS.map((m, i) => { const v = s.journal.byMonth[`${year}-${pad2(i + 1)}`] || 0; return <div key={m}><span style={{ height: `${(v / maxEntries) * 100}%` }} title={`${v} entries`} />{m}</div>; })}</div>
             </Card>
             <Card title="Mood words by month">
-              <div className="mini" role="img" aria-label="Positive minus negative mood words per month">{MONTHS.map((m, i) => { const x = s.mood.byMonth[`${year}-${pad(i + 1)}`] || { positive: 0, negative: 0 }; const net = x.positive - x.negative; return <div key={m}><span className={net < 0 ? 'neg' : ''} style={{ height: `${Math.min(100, Math.abs(net) * 8)}%` }} title={`+${x.positive} / −${x.negative}`} />{m}</div>; })}</div>
+              <div className="mini" role="img" aria-label="Positive minus negative mood words per month">{MONTHS.map((m, i) => { const x = s.mood.byMonth[`${year}-${pad2(i + 1)}`] || { positive: 0, negative: 0 }; const net = x.positive - x.negative; return <div key={m}><span className={net < 0 ? 'neg' : ''} style={{ height: `${Math.min(100, Math.abs(net) * 8)}%` }} title={`+${x.positive} / −${x.negative}`} />{m}</div>; })}</div>
               <p className="muted small">Blue: more positive words than negative that month. Red: the reverse.</p>
             </Card>
           </div>

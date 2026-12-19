@@ -1,12 +1,14 @@
 // Small helpers shared by the music, search and usage stats.
-export const pad2 = (n) => String(n).padStart(2, '0');
+import { TIME } from '../config.js';
+import { dayNumber, pad2 } from '../lib/dates.js';
+
+export { dayNumber, pad2 };
 export const r1 = (n) => Math.round(n * 10) / 10;
-export const hours = (ms) => ms / 36e5;
+export const hours = (ms) => ms / TIME.HOUR_MS;
 export const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 export const deltaPct = (cur, prev) => (prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null);
-export const dayNumber = (d) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-export const LATE_NIGHT_FROM = 0;
-export const LATE_NIGHT_TO = 5; // hours [0, 5) count as late night
+export const LATE_NIGHT_FROM = TIME.LATE_NIGHT_FROM;
+export const LATE_NIGHT_TO = TIME.LATE_NIGHT_TO; // hours [0, 5) count as late night
 
 export const isLateNight = (d) => d.getHours() >= LATE_NIGHT_FROM && d.getHours() < LATE_NIGHT_TO;
 

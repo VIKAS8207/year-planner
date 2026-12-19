@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { loadRecent, rememberAsk, clearRecent, MAX_RECENT } from '../src/lib/askHistory.js';
 import { examplesFor } from '../src/ask/examples.js';
 import { safeUrlTransform } from '../src/lib/safeUrl.js';
-import { isoDate, tomorrowNineAm } from '../src/api.js';
+import { fmtDate, fmtMonthYear, isoDate, mondayOfThisWeek, tomorrowNineAm } from '../src/lib/dates.js';
+import { nextId } from '../src/lib/ids.js';
 
 function memoryStorage() {
   const map = new Map();
@@ -62,10 +63,16 @@ test('safeUrlTransform allows cite/http/https/mailto/relative and blocks dangero
   assert.equal(safeUrlTransform('vbscript:msgbox(1)'), '');
 });
 
-test('api date helpers format ISO local dates and tomorrow 09:00', () => {
-  const now = new Date(2026, 2, 14, 18, 45, 30);
+test('date helpers format consistently and ids are unique and monotonic', () => {
+  const now = new Date(2026, 2, 14, 18, 45, 30); // Sat
   assert.equal(isoDate(now), '2026-03-14');
+  assert.equal(isoDate(mondayOfThisWeek(now)), '2026-03-09');
+  assert.match(fmtDate(now), /Mar 14, 2026/);
+  assert.equal(fmtMonthYear(now), 'March 2026');
   const t = tomorrowNineAm(now);
   assert.equal(isoDate(t), '2026-03-15');
   assert.deepEqual([t.getHours(), t.getMinutes(), t.getSeconds()], [9, 0, 0]);
+  const a = nextId('t');
+  const b = nextId('t');
+  assert.notEqual(a, b);
 });

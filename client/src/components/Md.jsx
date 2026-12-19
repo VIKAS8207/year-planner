@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { api, fmtDate, fmtTime } from '../api.js';
@@ -13,6 +13,7 @@ const linkCites = (md) => md.replace(CITE, (_m, group) => group.split(/\s*[,;]\s
 export { safeUrlTransform };
 
 export function Md({ text, onCite }) {
+  const linked = useMemo(() => linkCites(text || ''), [text]);
   return (
     <div className="md">
       <ReactMarkdown
@@ -20,10 +21,10 @@ export function Md({ text, onCite }) {
         urlTransform={safeUrlTransform}
         components={{
           a: ({ href, children }) => (href?.startsWith('cite:')
-            ? <button className={`cite ${href === 'cite:S' ? 'stat' : ''}`} onClick={() => onCite?.(href.slice(5))} title={href === 'cite:S' ? 'From the locally computed stats block' : 'Show source'}>{children}</button>
-            : href ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <span>{children}</span>),
+            ? <button type="button" className={`cite ${href === 'cite:S' ? 'stat' : ''}`} onClick={() => onCite?.(href.slice(5))} title={href === 'cite:S' ? 'From the locally computed stats block' : 'Show source'}>{children}</button>
+            : href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens in new tab)</span></a> : <span>{children}</span>),
         }}
-      >{linkCites(text || '')}</ReactMarkdown>
+      >{linked}</ReactMarkdown>
     </div>
   );
 }

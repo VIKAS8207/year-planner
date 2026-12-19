@@ -1,7 +1,9 @@
 import { FaceTag, Person, Photo } from '../models.js';
+import { httpError } from '../lib/errors.js';
+import { normalizeKey } from '../lib/strings.js';
 
-const bad = (message, status = 400) => Object.assign(new Error(message), { status });
-export const normalizeName = (name) => name.trim().toLowerCase().replace(/\s+/g, ' ');
+const bad = httpError;
+export const normalizeName = normalizeKey;
 const isUnknown = (label) => /^unknown/i.test(label);
 
 export async function findOrCreatePerson(name) {

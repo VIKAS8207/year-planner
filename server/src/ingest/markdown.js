@@ -1,12 +1,12 @@
 import matter from 'gray-matter';
 import crypto from 'node:crypto';
+import { localNoon } from '../lib/dates.js';
 
-export const hashEntry = (ts, body) => crypto.createHash('sha1').update(`${ts.toISOString()}|${body.trim()}`).digest('hex');
+export const hashEntry = (ts, body) => crypto.createHash('sha256').update(`${ts.toISOString()}|${body.trim()}`).digest('hex');
 
 const DATE_RE = /(\d{4})-(\d{2})-(\d{2})/;
 const SECTION_RE = /^#{1,4}\s*(\d{4}-\d{2}-\d{2})\b[^\n]*$/gm;
 
-const localNoon = (y, m, d) => new Date(Number(y), Number(m) - 1, Number(d), 12, 0, 0);
 function toDate(v) {
   if (!v) return null;
   const d = v instanceof Date ? v : new Date(v);
