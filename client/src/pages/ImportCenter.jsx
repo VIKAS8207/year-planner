@@ -16,10 +16,18 @@ export default function ImportCenter() {
     } catch (e) { toast(e.message, 'error'); }
   };
 
+  const dummy = async () => {
+    try {
+      const { counts } = await api.post('/dummy');
+      toast(`Dummy data loaded: ${Object.entries(counts).map(([k, n]) => `${n} ${k}`).join(', ')}`, 'ok');
+      history.reload();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+
   return (
     <>
       <PageHeader title="Import" sub="Drop anything: calendar (.ics), notes (.md/.txt), Day One, Spotify streaming history, Google Takeout search activity, or a .zip of those. Each file is recognised automatically, and re-importing is safe.">
-        <button className="ghost" onClick={demo}>Load demo year</button>
+        <div className="row"><button className="ghost" onClick={dummy}>Load dummy data</button><button className="ghost" onClick={demo}>Load demo year</button></div>
       </PageHeader>
       <ImportFlow onImported={history.reload} />
       <h2>Photos</h2>

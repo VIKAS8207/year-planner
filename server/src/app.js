@@ -3,11 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createApi } from './routes/index.js';
 import { createSampler } from './usage/sampler.js';
+import { hostGuard, originGuard, securityHeaders, rateLimit } from './security.js';
 
 export function createApp({ providerFor, fixturesDir, clientDist, dataDir = path.resolve('data'), fetchImpl = fetch, sampler = createSampler() } = {}) {
   const ctx = { dataDir, fixturesDir, providerFor, fetchImpl, sampler, watchers: new Map() };
   const app = express();
   app.locals.ctx = ctx;
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
+  app.use(hostGuard());
+  app.use('/api', originGuard());
+  // Endpoints that can spend money on a cloud AI provider get a tight limit.
+  app.use(['/api/reflections', '/api/chat', '/api/ask', '/api/searches/narrative', '/api/photos/recognize'], rateLimit({ max: 30, message: 'Too many AI requests; wait a minute.' }));
   app.use(express.json({ limit: '5mb' }));
   app.use('/api', createApi(ctx));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
@@ -21,7 +28,7 @@ export function createApp({ providerFor, fixturesDir, clientDist, dataDir = path
   app.use((err, _req, res, _next) => {
     const status = err.status || (err.name === 'MulterError' ? 400 : err.code === 11000 ? 409 : 500);
     if (status >= 500) console.error(err);
-    res.status(status).json({ error: err.message || 'Server error' });
+    res.status(status).json({ error: status >= 500 ? 'Server error' : err.message });
   });
   return app;
 }

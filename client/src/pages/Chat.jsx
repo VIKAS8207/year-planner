@@ -37,24 +37,25 @@ export default function Chat() {
         {(saved) => {
           const msgs = [...saved, ...pending];
           return (<>
-            <div className="chat">
-              {msgs.length === 0 && <EmptyState title="Ask about your year">{IDEAS.map((i) => <span key={i}><button className="ghost" onClick={() => ask(i)}>{i}</button> </span>)}</EmptyState>}
+            <div className="chat" role="log" aria-label="Conversation" aria-live="polite">
+              {msgs.length === 0 && <EmptyState title="Ask about your year"><p className="muted">Just want data? The Ask box on Home is faster.</p>{IDEAS.map((i) => <span key={i}><button className="ghost" onClick={() => ask(i)}>{i}</button> </span>)}</EmptyState>}
               {msgs.map((m) => (
                 <div key={m._id} className={`msg ${m.role === 'user' ? 'u' : 'a'}`}>
-                  {m.role === 'user' ? m.content : <Md text={m.content} onCite={setCite} />}
+                  <div className="who">{m.role === 'user' ? 'You' : 'YearReflector'}</div>
+                  {m.role === 'user' ? <p>{m.content}</p> : <Md text={m.content} onCite={setCite} />}
                   {m.stripped > 0 && <p className="muted small">{m.stripped} unverifiable sentence(s) were removed.</p>}
                   {evidence[m._id] && <details><summary>Show the evidence that was sent ({evidence[m._id].length} items)</summary><pre>{evidence[m._id].join('\n')}</pre></details>}
                 </div>
               ))}
-              {busy && <div className="msg a muted">Searching your year…</div>}
+              {busy && <div className="msg a" role="status"><div className="who">YearReflector</div><p className="muted">Searching your year…</p></div>}
               <div ref={end} />
             </div>
             <Banner>{err}</Banner>
-            <div className="row" style={{ position: 'sticky', bottom: 10, background: 'var(--bg)', padding: '10px 0' }}>
-              <input className="grow" placeholder="Ask about your year…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask()} aria-label="Question" />
-              <button onClick={() => ask()} disabled={busy || !q.trim()}>Ask</button>
-              {msgs.length > 0 && <button className="ghost" onClick={clear}>Clear</button>}
-            </div>
+            <form className="composer" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+              <input className="grow" placeholder="Ask about your year…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Question" />
+              <button type="submit" disabled={busy || !q.trim()}>Ask</button>
+              {msgs.length > 0 && <button type="button" className="ghost" onClick={clear}>Clear</button>}
+            </form>
           </>);
         }}
       </Async>

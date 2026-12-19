@@ -55,6 +55,21 @@ Nothing, until you press Generate/Ask/Recognize. Photo thumbnails (<=512 px, no 
 
 Photos without EXIF use the file date (dotted outline). Gemini cannot truly identify people: faces arrive as unnamed groups you name once. Names are only redacted if you list them. Takeout/Spotify files are parsed in memory (size limit 200 MB). HEIC is unsupported. The sampler only runs while the server runs and needs macOS Automation permission.
 
+## Ask box (v3)
+
+Home opens with one box. Type what you want in plain words:
+
+| You type | What happens | Needs an AI key? |
+|---|---|---|
+| `grab me last year march photos`, `songs I heard in march 2025` | **Retrieve**: parsed locally (`server/src/ask/`), answered from your database as typed cards, each with a count, the range it used and an **Open →** deep link that opens the page with that filter applied | No. Zero requests leave the machine |
+| `compare march this year vs last year` | **Compare**: two windows side by side with deltas | No |
+| `when did I feel most stressed last year` | **Answer**: retrieval first, then one model call. Every sentence must cite what it was shown or it is removed (same gate as Chat) | Yes |
+| `plan a better March`, `help me stop staying up late` | **Plan**: a validated draft (max 12 steps, dated inside the window, each with a reason). **Nothing is saved until you press a button**: Add all to reminders, Export .ics, Save plan | Yes (the Demo engine gives a canned plan) |
+
+Also: `/` focuses the box, `⌘K` has an "Ask: …" entry, Reminders has a **Plans** tab and **Export .ics** (open reminders as a calendar file, with a 10-minute alarm), recent questions stay in this browser only.
+
+Reusable pieces: `ask/timeRange.js` (dates), `ask/sources.js` (keyword tables), `ask/parse.js` (`parseAsk`), `ask/cards.js` (one retriever per source), `plans/validate.js` (the plan honesty gate), `calendar/ics.js` (RFC 5545 writer, text escaped and folded so user text cannot inject calendar lines). Client: `client/src/ask/`.
+
 ## Inputs
 
 Drop anything into **Import**; each file is recognised automatically: `.ics` · `.md`/`.txt` · Day One JSON · Spotify `StreamingHistory*.json/csv` and `Streaming_History_Audio_*.json` · Takeout `SearchHistory.json` · `.zip` of these. Photos are connected as folders. Re-importing is idempotent.
@@ -78,3 +93,11 @@ fixtures/    generate.js -> sample year, Spotify, Takeout, photos   ·   data/ (
 ```
 
 Not built: embeddings, ActivityWatch, location map, podcasts/YouTube, streaming parsers, HEIC.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability and the security model (loopback-only, Host/Origin guards, CSP, rate limits, consent for outbound data).
+
+## Design
+
+The UI follows `design/DESIGN.md` (derived from the reference screenshots in `design/reference/`). Every colour, font, radius and shadow is defined once in `client/src/design/tokens.css`; components are styled in `client/src/design/components.css` and exposed as React wrappers in `client/src/components/ui.jsx` (`Button`, `Tabs`, `Tile`, `Section`, `DarkBanner`, `Highlight`, `YesNo`, `Wordmark`, `Card`, `StatCard`, ...). Change the look by editing the tokens.

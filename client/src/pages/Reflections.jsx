@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, fmtDate } from '../api.js';
 import { useAsync, useJob } from '../hooks.js';
-import { Async, Banner, Card, EmptyState, PageHeader, ProgressBar } from '../components/ui.jsx';
+import { Async, Banner, Card, EmptyState, PageHeader, ProgressBar, Select } from '../components/ui.jsx';
 import { Md, SourcePanel } from '../components/Md.jsx';
+import { ArrowLeftIcon } from '../components/icons.js';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -21,10 +22,10 @@ function Generator({ onDone }) {
   return (
     <Card>
       <div className="row">
-        <select value={form.kind} onChange={set('kind')} aria-label="Type"><option value="year">Full year</option><option value="quarter">Quarter</option><option value="month">Month</option><option value="theme">Theme deep-dive</option></select>
+        <Select value={form.kind} onChange={set('kind')} aria-label="Type"><option value="year">Full year</option><option value="quarter">Quarter</option><option value="month">Month</option><option value="theme">Theme deep-dive</option></Select>
         <input type="number" value={form.year} onChange={set('year')} style={{ width: 90 }} aria-label="Year" />
-        {form.kind === 'month' && <select value={form.month} onChange={set('month')} aria-label="Month">{Array.from({ length: 12 }, (_, i) => pad2(i + 1)).map((m) => <option key={m}>{m}</option>)}</select>}
-        {form.kind === 'quarter' && <select value={form.quarter} onChange={set('quarter')} aria-label="Quarter">{[1, 2, 3, 4].map((q) => <option key={q} value={q}>Q{q}</option>)}</select>}
+        {form.kind === 'month' && <Select value={form.month} onChange={set('month')} aria-label="Month">{Array.from({ length: 12 }, (_, i) => pad2(i + 1)).map((m) => <option key={m}>{m}</option>)}</Select>}
+        {form.kind === 'quarter' && <Select value={form.quarter} onChange={set('quarter')} aria-label="Quarter">{[1, 2, 3, 4].map((q) => <option key={q} value={q}>Q{q}</option>)}</Select>}
         {form.kind === 'theme' && <input className="grow" placeholder='Theme, e.g. "burnout" or "health"' value={form.theme} onChange={set('theme')} aria-label="Theme" />}
         <button onClick={() => generate(false)} disabled={job.running || (form.kind === 'theme' && !form.theme.trim())}>Generate</button>
       </div>
@@ -48,7 +49,7 @@ function Viewer({ id }) {
   return (
     <Async state={doc}>
       {(d) => (<>
-        <div className="row"><button className="ghost" onClick={() => navigate('/reflections')}>← All reflections</button><button className="ghost" disabled={job.running} onClick={() => regenerate(d)}>Regenerate</button><span className="muted">{d.provider} · {d.model}</span></div>
+        <div className="row"><button className="ghost" onClick={() => navigate('/reflections')}><ArrowLeftIcon aria-hidden="true" size={16} /> All reflections</button><button className="ghost" disabled={job.running} onClick={() => regenerate(d)}>Regenerate</button><span className="muted">{d.provider} · {d.model}</span></div>
         <ProgressBar job={job.job} /><Banner>{err}</Banner>
         {d.warnings.map((w) => <Banner key={w} kind={/removed|regenerated/.test(w) ? 'warn' : 'info'}>{w}</Banner>)}
         <Card><Md text={d.contentMd} onCite={setCite} /></Card>

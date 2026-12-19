@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../api.js';
-import { useAsync } from '../hooks.js';
-import { Async, Banner, Card, Chip, Delta, EmptyState, PageHeader, StatCard } from '../components/ui.jsx';
+import { useAsync, useRangeFilter } from '../hooks.js';
+import { Async, Banner, Card, Chip, Delta, EmptyState, FilterChip, PageHeader, Select, StatCard } from '../components/ui.jsx';
 import { YearSelect } from '../components/YearSelect.jsx';
 import { CHART, ChartFrame, HourHeatmap, MONTHS, axisProps, tooltipProps } from '../components/Chart.jsx';
 import { useToast } from '../components/toast.jsx';
@@ -39,7 +39,7 @@ function CategoryEditor({ apps, overrides, onSaved }) {
     <Card title="App categories">
       <p className="muted small">Deep work is Dev + Writing; Comms and Social count against it.</p>
       <table><tbody>{apps.map((a) => (
-        <tr key={a.app}><td>{a.app}</td><td>{a.hours} h</td><td><select value={a.category} onChange={(e) => set(a.app, e.target.value)} aria-label={`Category for ${a.app}`}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></td></tr>
+        <tr key={a.app}><td>{a.app}</td><td>{a.hours} h</td><td><Select value={a.category} onChange={(e) => set(a.app, e.target.value)} aria-label={`Category for ${a.app}`}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select></td></tr>
       ))}</tbody></table>
     </Card>
   );
@@ -48,16 +48,18 @@ function CategoryEditor({ apps, overrides, onSaved }) {
 export default function Focus() {
   const [year, setYear] = useState(new Date().getFullYear());
   const health = useAsync(() => api.get('/usage/health'), []);
-  const stats = useAsync(() => api.get(`/usage/stats?year=${year}`), [year]);
+  const filter = useRangeFilter();
+  const period = filter.range?.label ?? year;
+  const stats = useAsync(() => api.get(`/usage/stats?${filter.query || `year=${year}`}`), [year, filter.query]);
   const settings = useAsync(() => api.get('/settings'), []);
   const refresh = () => { health.reload(); stats.reload(); settings.reload(); };
 
   return (
     <>
-      <PageHeader title="Focus" sub="Where your screen time went, tracked locally."><YearSelect year={year} onChange={setYear} /></PageHeader>
+      <PageHeader title="Focus" sub="Where your screen time went, tracked locally.">{filter.range ? <FilterChip label={filter.range.label} onClear={filter.clear} /> : <YearSelect year={year} onChange={setYear} />}</PageHeader>
       {health.data && <SamplerCard health={health.data} onChange={refresh} />}
       <Async state={stats} isEmpty={({ stats: s }) => !s.hours}
-        empty={<EmptyState title={`No screen-time data for ${year}`}>Start tracking above. Data builds up while this app runs.</EmptyState>}>
+        empty={<EmptyState title={`No screen-time data for ${period}`}>Start tracking above. Data builds up while this app runs.</EmptyState>}>
         {({ stats: s }) => (<>
           {s.coveragePct < 80 && <Banner kind="warn">Sampler coverage is {s.coveragePct}% of days ({s.trackedDays} tracked). Hours are a lower bound.</Banner>}
           <div className="grid">
@@ -66,16 +68,16 @@ export default function Focus() {
             <StatCard label="Deep-work share" value={s.deepWorkRatio === null ? '–' : `${s.deepWorkRatio}%`} sub="Dev + Writing vs Comms + Social" />
           </div>
           <div className="cols">
-            <Card title="Hours per app"><ChartFrame height={300}><BarChart layout="vertical" data={s.topApps}>
+            <Card title="Hours per app"><ChartFrame label="Hours per app" height={300}><BarChart layout="vertical" data={s.topApps}>
               <XAxis type="number" {...axisProps} /><YAxis type="category" dataKey="app" width={110} {...axisProps} /><Tooltip {...tooltipProps} /><Bar dataKey="hours" fill={CHART.primary} radius={[0, 4, 4, 0]} />
             </BarChart></ChartFrame></Card>
-            <Card title="Hours by category"><ChartFrame height={300}><BarChart data={s.byCategory}>
+            <Card title="Hours by category"><ChartFrame label="Hours by category" height={300}><BarChart data={s.byCategory}>
               <CartesianGrid stroke={CHART.grid} vertical={false} /><XAxis dataKey="category" {...axisProps} /><YAxis {...axisProps} /><Tooltip {...tooltipProps} /><Bar dataKey="hours" fill={CHART.secondary} radius={[4, 4, 0, 0]} />
             </BarChart></ChartFrame></Card>
           </div>
           <div className="cols">
             <Card title="Time of day"><HourHeatmap matrix={s.heat} /></Card>
-            <Card title="Deep-work share by month"><ChartFrame empty={s.deepWorkByMonth.every((v) => v === null)}><LineChart data={MONTHS.map((m, i) => ({ month: m, share: s.deepWorkByMonth[i] }))}>
+            <Card title="Deep-work share by month"><ChartFrame label="Deep-work share by month" empty={s.deepWorkByMonth.every((v) => v === null)}><LineChart data={MONTHS.map((m, i) => ({ month: m, share: s.deepWorkByMonth[i] }))}>
               <CartesianGrid stroke={CHART.grid} vertical={false} /><XAxis dataKey="month" {...axisProps} /><YAxis domain={[0, 100]} {...axisProps} /><Tooltip {...tooltipProps} /><Line type="monotone" dataKey="share" stroke={CHART.good} connectNulls />
             </LineChart></ChartFrame></Card>
           </div>

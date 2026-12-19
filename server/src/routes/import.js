@@ -1,13 +1,14 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Entry, CalEvent, Reflection, ChatMsg, ImportLog, Listening, SearchQuery, UsageSession, Photo, PhotoFolder, Person, FaceTag, Birthday, Reminder } from '../models.js';
+import { Entry, CalEvent, Reflection, ChatMsg, ImportLog, Listening, SearchQuery, UsageSession, Photo, PhotoFolder, Person, FaceTag, Birthday, Reminder, Plan } from '../models.js';
 import { parseUploads, previewImport, commitImport } from '../ingest/index.js';
 import { syncBirthdays } from '../memories/birthdays.js';
 import { scanFolder, watchFolder } from '../ingest/photos.js';
+import { seedDummyData } from '../demo/seed.js';
 import { bad, upload, uploadedFiles } from './util.js';
 
-const ALL_DATA = [Entry, CalEvent, Reflection, ChatMsg, ImportLog, Listening, SearchQuery, UsageSession, Photo, PhotoFolder, Person, FaceTag, Birthday, Reminder];
+const ALL_DATA = [Entry, CalEvent, Reflection, ChatMsg, ImportLog, Listening, SearchQuery, UsageSession, Photo, PhotoFolder, Person, FaceTag, Birthday, Reminder, Plan];
 const DEMO_EXT = /\.(ics|md|json|csv)$/;
 
 function demoFiles(dir) {
@@ -49,6 +50,9 @@ export function importRoutes(ctx) {
     }
     res.json(result);
   });
+
+  // Fills every collection with the hand-written rows from demo/dummyData.js (safe to run twice).
+  r.post('/dummy', async (_req, res) => res.json({ counts: await seedDummyData(ctx) }));
 
   r.delete('/data', async (req, res) => {
     if (req.query.confirm !== 'yes') throw bad('Pass ?confirm=yes. This deletes everything: entries, events, photos, listening, searches, reflections and chat.');

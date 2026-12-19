@@ -6,9 +6,13 @@ import { scanFolder, watchFolder, thumbPath } from '../ingest/photos.js';
 import { onThisDay } from '../memories/onthisday.js';
 import { tagManually, renamePerson, deletePerson } from '../memories/faces.js';
 import { recognizeFolder, countPending } from '../memories/recognize.js';
+import { faceAvatar } from '../memories/faceCrop.js';
 import { getSettings } from '../settings.js';
 import { startJob } from '../ai/jobs.js';
 import { bad, dateRange } from './util.js';
+import { isSafePhotoFolder } from '../security.js';
+
+const IMAGE_EXT = /\.(jpe?g|png|webp|gif|tiff?|avif)$/i;
 
 const PAGE_SIZE = 60;
 const objectId = (id) => /^[a-f0-9]{24}$/i.test(id);
@@ -32,6 +36,7 @@ export function photoRoutes(ctx) {
   r.post('/photos/watch', async (req, res) => {
     const dir = path.resolve(String(req.body?.path || ''));
     if (!req.body?.path || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw bad('That folder does not exist');
+    if (!isSafePhotoFolder(dir)) throw bad('Choose a photo folder, not your home folder, a hidden folder or a system folder');
     await PhotoFolder.updateOne({ path: dir }, { $setOnInsert: { path: dir } }, { upsert: true });
     watchFolder(dir, ctx);
     const job = startJob(async (set) => {
@@ -101,6 +106,13 @@ export function photoRoutes(ctx) {
     const byPerson = new Map(counts.map((c) => [String(c._id), c.photos.length]));
     res.json(people.map((p) => ({ ...p, photos: byPerson.get(String(p._id)) || 0 })));
   });
+  // The face the user sees when naming someone: the best-confirmed tagged box, cropped from the local thumbnail.
+  r.get('/people/:id/face', async (req, res) => {
+    if (!objectId(req.params.id)) throw bad('Person not found', 404);
+    const tag = await FaceTag.findOne({ person: req.params.id }).sort({ confirmed: -1, source: 1 }).populate('photo', 'hash').lean();
+    if (!tag?.photo) throw bad('No photo for this person', 404);
+    res.set('Cache-Control', 'private, max-age=300').type('image/jpeg').send(await faceAvatar(thumbPath(ctx.dataDir, tag.photo.hash), tag.box));
+  });
   r.patch('/people/:id', async (req, res) => res.json(await renamePerson(req.params.id, String(req.body?.name || ''))));
   r.delete('/people/:id', async (req, res) => { await deletePerson(req.params.id); res.json({ ok: true }); });
 
@@ -126,7 +138,13 @@ export function photoRoutes(ctx) {
   r.get('/photos/:id/file', async (req, res) => {
     const photo = objectId(req.params.id) && await Photo.findById(req.params.id, 'path').lean();
     if (!photo) throw bad('Photo not found', 404);
-    res.sendFile(photo.path, { dotfiles: 'allow' });
+    // Serve only real image files that still sit inside a folder the user connected (or the demo photos): a tampered
+    // database row or a symlink must never turn this route into a way to read arbitrary files.
+    const real = await fs.promises.realpath(photo.path).catch(() => null);
+    const roots = [...(await PhotoFolder.find({}, 'path').lean()).map((f) => f.path), ctx.fixturesDir && path.join(ctx.fixturesDir, 'photos')].filter(Boolean);
+    const inside = real && roots.some((root) => real === root || real.startsWith(root + path.sep));
+    if (!inside || !IMAGE_EXT.test(real)) throw bad('Photo not found', 404);
+    res.sendFile(real, { dotfiles: 'allow' });
   });
 
   return r;

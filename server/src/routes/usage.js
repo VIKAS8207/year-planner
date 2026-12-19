@@ -2,13 +2,13 @@ import express from 'express';
 import { UsageSession } from '../models.js';
 import { usageStats } from '../stats/usage.js';
 import { getSettings, saveSettings } from '../settings.js';
-import { yearRange, dateRange } from './util.js';
+import { periodRange, dateRange } from './util.js';
 
 export function usageRoutes(ctx) {
   const r = express.Router();
 
   r.get('/usage/stats', async (req, res) => {
-    const { year, from, to, prevFrom } = yearRange(req.query.year);
+    const { year, from, to, prevFrom } = periodRange(req.query);
     const [settings, cur, prev] = await Promise.all([
       getSettings(),
       UsageSession.find({ start: { $gte: from, $lt: to }, ...(req.query.app && { app: req.query.app }) }).lean(),

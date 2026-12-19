@@ -7,6 +7,7 @@ import { createApp } from './app.js';
 import { PhotoFolder } from './models.js';
 import { watchFolder } from './ingest/photos.js';
 import { getSettings } from './settings.js';
+import { seedDummyData } from './demo/seed.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const port = Number(process.env.PORT) || 8787;
@@ -17,6 +18,13 @@ await connect({ dbPath: process.env.MONGODB_URI ? undefined : path.join(dataDir,
 
 const app = createApp({ dataDir, fixturesDir: path.join(root, 'fixtures', 'sample'), clientDist: path.join(root, 'client', 'dist') });
 const { ctx } = app.locals;
+
+// Every page should show data out of the box. The dummy rows are keyed, so this is safe on every start and never
+// duplicates; set DUMMY_DATA=off in server/.env to run with only your own data.
+if (process.env.DUMMY_DATA !== 'off') {
+  const counts = await seedDummyData(ctx);
+  console.log(`Dummy data ready (${counts.entries} entries, ${counts.photos} photos, ${counts.reminders} reminders…). Set DUMMY_DATA=off to disable.`);
+}
 
 // Resume background work from the last run.
 for (const { path: folder } of await PhotoFolder.find().lean()) if (fs.existsSync(folder)) watchFolder(folder, ctx);

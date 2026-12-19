@@ -156,3 +156,23 @@ export const Reminder = model('Reminder', new Schema({
   mirroredToApple: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now },
 }));
+
+// ---- v3: plans (drafted by the Ask box, saved only when the user says so) ---------------------------
+const planStepSchema = new Schema({
+  text: String,
+  why: String,
+  dueAt: Date,
+  done: { type: Boolean, default: false },
+  source: { type: String, enum: ['ai', 'manual'], default: 'ai' },
+}, { _id: true });
+
+export const Plan = model('Plan', new Schema({
+  title: String,
+  goal: String,
+  rangeStart: Date,
+  rangeEnd: Date,
+  status: { type: String, enum: ['draft', 'active', 'done'], default: 'active' },
+  steps: [planStepSchema],
+  provider: String,
+  model: String,
+}, { timestamps: true }));

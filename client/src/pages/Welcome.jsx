@@ -6,6 +6,7 @@ import { Banner, Card, Chip, PageHeader } from '../components/ui.jsx';
 import ImportFlow from '../components/ImportFlow.jsx';
 import FolderPanel from '../components/FolderPanel.jsx';
 import { useToast } from '../components/toast.jsx';
+import { LockIcon } from '../components/icons.js';
 
 const ONBOARDED = 'yr.onboarded';
 
@@ -55,7 +56,7 @@ export default function Welcome() {
       <PageHeader title="Welcome" sub={`Step ${step + 1} of ${STEPS.length}: ${title}`}><button className="ghost" onClick={finish}>Skip setup</button></PageHeader>
       <div className="bar" aria-hidden><i style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
       <Card title={title}>
-        <Banner kind="info">🔒 {privacy}</Banner>
+        <Banner kind="info"><LockIcon aria-hidden="true" size={16} /> {privacy}</Banner>
         {body()}
       </Card>
       <div className="row">

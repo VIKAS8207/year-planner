@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../api.js';
-import { useAsync, useJob } from '../hooks.js';
-import { Async, Banner, Card, Delta, EmptyState, PageHeader, ProgressBar, StatCard } from '../components/ui.jsx';
+import { useAsync, useJob, useRangeFilter } from '../hooks.js';
+import { Async, Banner, Card, Delta, EmptyState, FilterChip, PageHeader, ProgressBar, StatCard } from '../components/ui.jsx';
 import { YearSelect } from '../components/YearSelect.jsx';
 import { CHART, ChartFrame, MONTHS, axisProps, tooltipProps } from '../components/Chart.jsx';
 import { Md } from '../components/Md.jsx';
@@ -32,12 +32,14 @@ function Narrative({ year }) {
 
 export default function Searches() {
   const [year, setYear] = useState(new Date().getFullYear());
-  const state = useAsync(() => api.get(`/searches/stats?year=${year}`), [year]);
+  const filter = useRangeFilter();
+  const period = filter.range?.label ?? year;
+  const state = useAsync(() => api.get(`/searches/stats?${filter.query || `year=${year}`}`), [year, filter.query]);
   return (
     <>
-      <PageHeader title="Searches" sub="What you searched for, from your Google Takeout export. Stored locally; never sent unless you ask for a narrative."><YearSelect year={year} onChange={setYear} /></PageHeader>
+      <PageHeader title="Searches" sub="What you searched for, from your Google Takeout export. Stored locally; never sent unless you ask for a narrative.">{filter.range ? <FilterChip label={filter.range.label} onClear={filter.clear} /> : <YearSelect year={year} onChange={setYear} />}</PageHeader>
       <Async state={state} isEmpty={({ stats }) => !stats.total}
-        empty={<EmptyState title={`No searches for ${year}`} action={<Link to="/import"><button>Import Takeout</button></Link>}>In Google Takeout choose “My Activity”, format JSON, and select only Search.</EmptyState>}>
+        empty={<EmptyState title={`No searches for ${period}`} action={<Link to="/import"><button>Import Takeout</button></Link>}>In Google Takeout choose “My Activity”, format JSON, and select only Search.</EmptyState>}>
         {({ stats: s }) => (<>
           <div className="grid">
             <StatCard label="Searches" value={s.total.toLocaleString()} delta={s.deltaPct} sub={`${s.uniqueQueries.toLocaleString()} different queries`} />
@@ -45,10 +47,10 @@ export default function Searches() {
             <StatCard label="Kept asking" value={s.repeated.length} sub="questions asked 3+ times" />
           </div>
           <div className="cols">
-            <Card title="Topics"><ChartFrame empty={!s.topics.length} emptyText="No topics detected"><BarChart layout="vertical" data={s.topics}>
+            <Card title="Topics"><ChartFrame label="Topics" empty={!s.topics.length} emptyText="No topics detected"><BarChart layout="vertical" data={s.topics}>
               <XAxis type="number" {...axisProps} /><YAxis type="category" dataKey="topic" width={80} {...axisProps} /><Tooltip {...tooltipProps} /><Bar dataKey="count" fill={CHART.primary} radius={[0, 4, 4, 0]} />
             </BarChart></ChartFrame></Card>
-            <Card title="Searches per month"><ChartFrame><BarChart data={MONTHS.map((m, i) => ({ month: m, count: s.byMonth[i] }))}>
+            <Card title="Searches per month"><ChartFrame label="Searches per month"><BarChart data={MONTHS.map((m, i) => ({ month: m, count: s.byMonth[i] }))}>
               <CartesianGrid stroke={CHART.grid} vertical={false} /><XAxis dataKey="month" {...axisProps} /><YAxis {...axisProps} /><Tooltip {...tooltipProps} /><Bar dataKey="count" fill={CHART.secondary} radius={[4, 4, 0, 0]} />
             </BarChart></ChartFrame></Card>
           </div>
@@ -56,7 +58,7 @@ export default function Searches() {
             <Card title="Top searches"><table><tbody>{s.topQueries.map((q) => <tr key={q.q}><td>{q.q}</td><td>{q.count}×</td></tr>)}</tbody></table></Card>
             <Card title="Questions you kept asking">{s.repeated.length ? <table><tbody>{s.repeated.map((q) => <tr key={q.q}><td>{q.q}</td><td>{q.count}×</td></tr>)}</tbody></table> : <p className="muted">Nothing searched 3+ times.</p>}</Card>
           </div>
-          <Card title="Time of day"><ChartFrame height={160}><BarChart data={s.byHour.map((count, h) => ({ hour: String(h).padStart(2, '0'), count }))}>
+          <Card title="Time of day"><ChartFrame label="Time of day" height={160}><BarChart data={s.byHour.map((count, h) => ({ hour: String(h).padStart(2, '0'), count }))}>
             <XAxis dataKey="hour" {...axisProps} interval={2} /><Tooltip {...tooltipProps} /><Bar dataKey="count" fill={CHART.good} radius={[3, 3, 0, 0]} />
           </BarChart></ChartFrame></Card>
           <Narrative year={year} />

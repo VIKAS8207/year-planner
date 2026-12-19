@@ -41,8 +41,8 @@ export default function ImportFlow({ hint, onImported }) {
           <button onClick={() => input.current.click()}>Choose files</button>
           <button className="ghost" onClick={() => folder.current.click()}>Choose a folder</button>
         </div>
-        <input ref={input} type="file" multiple hidden onChange={(e) => pick(e.target.files)} />
-        <input ref={folder} type="file" multiple hidden webkitdirectory="" onChange={(e) => pick(e.target.files)} />
+        <input ref={input} aria-label="Choose files" type="file" multiple hidden onChange={(e) => pick(e.target.files)} />
+        <input ref={folder} aria-label="Choose a folder" type="file" multiple hidden webkitdirectory="" onChange={(e) => pick(e.target.files)} />
       </div>
       <Banner>{err}</Banner>
       {busy && <p className="muted">Working…</p>}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api.js';
-import { useAsync } from '../../hooks.js';
-import { Banner, EmptyState, Skeleton } from '../../components/ui.jsx';
+import { useAsync, useRangeFilter } from '../../hooks.js';
+import { Banner, EmptyState, FilterChip, Select, Skeleton } from '../../components/ui.jsx';
 import { Lightbox } from '../../components/Lightbox.jsx';
 import { PhotoGrid } from '../../components/PhotoGrid.jsx';
 
@@ -16,8 +16,9 @@ export default function Gallery({ version }) {
   const [err, setErr] = useState('');
   const [open, setOpen] = useState(null);
   const people = useAsync(() => api.get('/people'), [version]);
+  const range = useRangeFilter();
 
-  const query = (p) => new URLSearchParams({ ...Object.fromEntries(Object.entries(filter).filter(([, v]) => v)), page: p });
+  const query = (p) => new URLSearchParams({ ...Object.fromEntries(Object.entries(filter).filter(([, v]) => v)), ...(range.range && { from: range.range.from, to: range.range.to }), page: p });
   const load = async (p, replace) => {
     setLoading(true); setErr('');
     try {
@@ -25,16 +26,17 @@ export default function Gallery({ version }) {
       setItems((cur) => (replace ? r.items : [...cur, ...r.items])); setTotal(r.total); setPage(p);
     } catch (e) { setErr(e.message); } finally { setLoading(false); }
   };
-  useEffect(() => { load(1, true); }, [filter, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(1, true); }, [filter, version, range.query]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k) => (e) => setFilter({ ...filter, [k]: e.target.value, ...(k === 'year' && !e.target.value ? { month: '' } : {}) });
   const now = new Date().getFullYear();
 
   return (
     <>
       <div className="row" style={{ marginBottom: 12 }}>
-        <select value={filter.year} onChange={set('year')} aria-label="Year"><option value="">All years</option>{Array.from({ length: 12 }, (_, i) => now - i).map((y) => <option key={y}>{y}</option>)}</select>
-        <select value={filter.month} onChange={set('month')} disabled={!filter.year} aria-label="Month"><option value="">All months</option>{MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>
-        <select value={filter.person} onChange={set('person')} aria-label="Person"><option value="">Everyone</option>{(people.data || []).filter((p) => !p.provisional).map((p) => <option key={p._id} value={p._id}>{p.name} ({p.photos})</option>)}</select>
+        <Select value={filter.year} onChange={set('year')} aria-label="Year"><option value="">All years</option>{Array.from({ length: 12 }, (_, i) => now - i).map((y) => <option key={y}>{y}</option>)}</Select>
+        <Select value={filter.month} onChange={set('month')} disabled={!filter.year} aria-label="Month"><option value="">All months</option>{MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</Select>
+        <Select value={filter.person} onChange={set('person')} aria-label="Person"><option value="">Everyone</option>{(people.data || []).filter((p) => !p.provisional).map((p) => <option key={p._id} value={p._id}>{p.name} ({p.photos})</option>)}</Select>
+        {range.range && <FilterChip label={range.range.label} onClear={range.clear} />}
         <span className="muted small">{total.toLocaleString()} photos</span>
       </div>
       <Banner>{err}</Banner>

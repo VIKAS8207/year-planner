@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useAsync } from '../hooks.js';
-import { Async, Banner, Card, PageHeader } from '../components/ui.jsx';
+import { Async, Banner, Button, Card, PageHeader, Select } from '../components/ui.jsx';
+import { clearRecent, loadRecent } from '../lib/askHistory.js';
 import { useToast } from '../components/toast.jsx';
 
 const KEY_LABEL = { anthropic: 'Anthropic', openai: 'OpenAI', gemini: 'Google Gemini' };
@@ -11,7 +12,7 @@ function KeyField({ provider, hasKey, onSave }) {
   return (<>
     <label>{KEY_LABEL[provider]} API key <span className="tag">{hasKey ? 'saved' : 'not set'}</span></label>
     <div className="row">
-      <input type="password" className="grow" autoComplete="off" placeholder={hasKey ? '•••••••• (enter a new key to replace)' : 'Paste your key'} value={value} onChange={(e) => setValue(e.target.value)} />
+      <input type="password" className="grow" aria-label={`${KEY_LABEL[provider]} API key`} autoComplete="off" placeholder={hasKey ? '•••••••• (enter a new key to replace)' : 'Paste your key'} value={value} onChange={(e) => setValue(e.target.value)} />
       <button disabled={!value.trim()} onClick={async () => { await onSave({ keys: { [provider]: value } }, 'Key saved locally. It is never shown again.'); setValue(''); }}>Save key</button>
       {hasKey && <button className="ghost" onClick={() => onSave({ clearKey: provider }, 'Key removed.')}>Remove</button>}
     </div>
@@ -23,12 +24,12 @@ function EngineCard({ s, save }) {
   return (
     <Card title="AI engine">
       <label>Provider</label>
-      <select value={s.provider} onChange={(e) => save({ provider: e.target.value })}>
+      <Select aria-label="Provider" value={s.provider} onChange={(e) => save({ provider: e.target.value })}>
         <option value="anthropic">Anthropic (cloud)</option><option value="openai">OpenAI (cloud)</option><option value="ollama">Ollama (local, zero egress)</option><option value="demo">Demo (offline, no AI: for trying the app)</option>
-      </select>
+      </Select>
       {cloud && <Banner kind="warn">Cloud provider selected: reflection excerpts leave this machine when you press Generate. Check the redaction preview below first.</Banner>}
-      {s.provider !== 'demo' && (<><label>Model</label><input key={s.provider} defaultValue={s.models[s.provider]} onBlur={(e) => e.target.value !== s.models[s.provider] && save({ models: { [s.provider]: e.target.value } })} /></>)}
-      {s.provider === 'ollama' && (<><label>Ollama host</label><input defaultValue={s.ollamaHost} onBlur={(e) => save({ ollamaHost: e.target.value })} style={{ width: 320 }} /></>)}
+      {s.provider !== 'demo' && (<><label>Model</label><input aria-label="Model" key={s.provider} defaultValue={s.models[s.provider]} onBlur={(e) => e.target.value !== s.models[s.provider] && save({ models: { [s.provider]: e.target.value } })} /></>)}
+      {s.provider === 'ollama' && (<><label>Ollama host</label><input aria-label="Ollama host" defaultValue={s.ollamaHost} onBlur={(e) => save({ ollamaHost: e.target.value })} style={{ width: 320 }} /></>)}
       {cloud && <KeyField provider={s.provider} hasKey={s.hasKey[s.provider]} onSave={save} />}
     </Card>
   );
@@ -42,7 +43,7 @@ function GeminiCard({ s, save }) {
       <p className="muted small">Optional. Only downscaled thumbnails are sent, only for folders you approve, each photo at most once. Manual tagging always works without it.</p>
       <KeyField provider="gemini" hasKey={s.hasKey.gemini} onSave={save} />
       <label>Vision model</label>
-      <input defaultValue={s.geminiModel} onBlur={(e) => e.target.value !== s.geminiModel && save({ geminiModel: e.target.value })} />
+      <input aria-label="Gemini vision model" defaultValue={s.geminiModel} onBlur={(e) => e.target.value !== s.geminiModel && save({ geminiModel: e.target.value })} />
       <p><b>{sent}</b> thumbnails sent to Gemini so far.</p>
       {(folders.data || []).filter((f) => f.geminiConsent).map((f) => (
         <div className="row" key={f.path}><span className="grow">{f.path}</span><button className="ghost sm" onClick={async () => { await api.patch('/photos/folders', { path: f.path, geminiConsent: false }); folders.reload(); }}>Revoke consent</button></div>
@@ -61,7 +62,7 @@ function RedactionCard({ s, save }) {
       <label className="row"><input type="checkbox" checked={s.redact} onChange={(e) => save({ redact: e.target.checked })} /> Scrub personal identifiers before anything is sent</label>
       <p className="muted small">Always removes emails, phone numbers and URLs. Names are only scrubbed if you list them (there is no reliable name detection offline).</p>
       <label>Names to replace (comma-separated)</label>
-      <input value={names} onChange={(e) => setNames(e.target.value)} placeholder="Priya, Alex Chen" style={{ width: '100%' }} />
+      <input aria-label="Names to replace" value={names} onChange={(e) => setNames(e.target.value)} placeholder="Priya, Alex Chen" style={{ width: '100%' }} />
       <label className="row"><input type="checkbox" checked={s.includeExactSearches} onChange={(e) => save({ includeExactSearches: e.target.checked })} /> Include my exact searches in search narratives (still redacted)</label>
       <div className="row" style={{ marginTop: 10 }}>
         <button onClick={() => save({ redactNames: list() })}>Save names</button>
@@ -101,6 +102,17 @@ function DataCard() {
   );
 }
 
+function AskCard() {
+  const [recent, setRecent] = useState(loadRecent);
+  return (
+    <Card title="Ask box">
+      <p className="muted small">The Ask box on Home finds photos, songs, entries, searches and screen time with local search only. No AI key is needed, and nothing leaves this machine. Only “why” questions and plans use your AI engine. Recent questions are kept in this browser only.</p>
+      {recent.length === 0 ? <p className="muted">No recent questions.</p> : <ul className="ask-lines">{recent.map((r) => <li key={r}>{r}</li>)}</ul>}
+      <Button variant="ghost" disabled={!recent.length} onClick={() => { clearRecent(); setRecent([]); }}>Clear recent questions</Button>
+    </Card>
+  );
+}
+
 export default function Settings() {
   const state = useAsync(() => api.get('/settings'), []);
   const toast = useToast();
@@ -111,7 +123,7 @@ export default function Settings() {
     <>
       <PageHeader title="Settings" sub="Your data stays in the local database. Only what you approve is ever sent, and only to the engine you pick here." />
       <Async state={state}>
-        {(s) => (<><EngineCard s={s} save={save} /><GeminiCard s={s} save={save} /><RedactionCard key={s.redactNames.join()} s={s} save={save} /><PrivacyCard s={s} /><DataCard /></>)}
+        {(s) => (<><EngineCard s={s} save={save} /><GeminiCard s={s} save={save} /><RedactionCard key={s.redactNames.join()} s={s} save={save} /><AskCard /><PrivacyCard s={s} /><DataCard /></>)}
       </Async>
     </>
   );

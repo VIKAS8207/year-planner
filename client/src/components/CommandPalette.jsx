@@ -26,10 +26,11 @@ export default function CommandPalette({ onClose }) {
         toast('Reminder created for tomorrow at 9:00', 'ok');
       } });
     }
+    if (q && !remind) list.push({ label: `Ask: ${q}`, hint: 'Ask box', run: () => navigate('/', { state: { ask: q } }) });
     if (q && !remind) list.push({ label: `Search timeline for "${q}"`, hint: 'entries, events', run: () => navigate(`/timeline?q=${encodeURIComponent(q)}`) });
     if (/^(reflect|generate|reflection)/i.test(q)) list.push({ label: 'Generate a reflection', hint: 'opens Reflections', run: () => navigate('/reflections') });
     const pages = NAV.filter((n) => n.label.toLowerCase().includes(q.toLowerCase()) || !q);
-    return [...list, ...pages.map((n) => ({ label: `Go to ${n.label}`, hint: n.icon, run: () => navigate(n.to) }))];
+    return [...list, ...pages.map((n) => ({ label: `Go to ${n.label}`, hint: 'Page', run: () => navigate(n.to) }))];
   }, [text, navigate, toast]);
 
   useEffect(() => setCursor(0), [text]);
@@ -44,9 +45,9 @@ export default function CommandPalette({ onClose }) {
   return (
     <div className="backdrop top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="palette" role="dialog" aria-label="Command palette">
-        <input ref={input} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder='Jump to a page, search, or type "remind me to…"' aria-label="Command" />
-        <ul>{commands.map((c, i) => (
-          <li key={c.label} className={i === cursor ? 'on' : ''} onMouseEnter={() => setCursor(i)} onClick={() => run(c)}><span>{c.label}</span><small>{c.hint}</small></li>
+        <input ref={input} role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={`cmd-${cursor}`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder='Jump to a page, search, or type "remind me to…"' aria-label="Command" />
+        <ul id="palette-list" role="listbox" aria-label="Commands">{commands.map((c, i) => (
+          <li key={c.label} id={`cmd-${i}`} role="option" aria-selected={i === cursor} className={i === cursor ? 'on' : ''} onMouseEnter={() => setCursor(i)} onClick={() => run(c)}><span>{c.label}</span><small>{c.hint}</small></li>
         ))}</ul>
       </div>
     </div>

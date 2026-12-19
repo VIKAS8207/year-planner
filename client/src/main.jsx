@@ -3,5 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import './style.css';
+import { startMotion } from './motion.js';
 
 createRoot(document.getElementById('root')).render(<BrowserRouter><App /></BrowserRouter>);
+startMotion();

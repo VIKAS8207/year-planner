@@ -11,7 +11,8 @@ export async function connect({ uri = process.env.MONGODB_URI, dbPath, dbName = 
     const { MongoMemoryServer } = await import('mongodb-memory-server');
     const opts = {};
     if (dbPath) {
-      fs.mkdirSync(dbPath, { recursive: true });
+      fs.mkdirSync(dbPath, { recursive: true, mode: 0o700 });
+      fs.chmodSync(dbPath, 0o700); // the database holds journals and API keys: owner only
       opts.instance = { dbPath, storageEngine: 'wiredTiger' };
     }
     memoryServer = await MongoMemoryServer.create(opts);

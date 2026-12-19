@@ -15,7 +15,7 @@ function Heatmap({ year, daily }) {
   const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, i) => cells.slice(i * 7, i * 7 + 7));
   return (
     <>
-      <div className="heat">
+      <div className="heat" role="img" aria-label={`Calendar heatmap of ${year}: meeting hours per day, with journal days outlined. Totals are in the cards above.`}>
         {weeks.map((week, i) => (
           <div className="col" key={i}>
             {week.map((x, j) => (x
@@ -24,7 +24,7 @@ function Heatmap({ year, daily }) {
           </div>
         ))}
       </div>
-      <div className="legend">Meeting hours: <i style={{ background: 'var(--panel2)' }} />0 <i style={{ background: "#17345f" }} /><i style={{ background: '#245aa8' }} /><i style={{ background: '#3b82f6' }} /><i style={{ background: '#9cc3ff' }} />5h+ · <i style={{ boxShadow: 'inset 0 0 0 2px var(--good)' }} /> journal entry written</div>
+      <div className="legend">Meeting hours: <i />0 <i className="l1" /><i className="l2" /><i className="l3" /><i className="l4" />5h+ · <i className="ring" /> journal entry written</div>
     </>
   );
 }
@@ -49,10 +49,10 @@ export default function YearOverview({ year }) {
           <Card title="Year at a glance"><Heatmap year={year} daily={s.daily} /></Card>
           <div className="cols">
             <Card title="Journal entries by month">
-              <div className="mini">{MONTHS.map((m, i) => { const v = s.journal.byMonth[`${year}-${pad(i + 1)}`] || 0; return <div key={m}><span style={{ height: `${(v / maxEntries) * 100}%` }} title={`${v} entries`} />{m}</div>; })}</div>
+              <div className="mini" role="img" aria-label="Journal entries per month">{MONTHS.map((m, i) => { const v = s.journal.byMonth[`${year}-${pad(i + 1)}`] || 0; return <div key={m}><span style={{ height: `${(v / maxEntries) * 100}%` }} title={`${v} entries`} />{m}</div>; })}</div>
             </Card>
             <Card title="Mood words by month">
-              <div className="mini">{MONTHS.map((m, i) => { const x = s.mood.byMonth[`${year}-${pad(i + 1)}`] || { positive: 0, negative: 0 }; const net = x.positive - x.negative; return <div key={m}><span className={net < 0 ? 'neg' : ''} style={{ height: `${Math.min(100, Math.abs(net) * 8)}%` }} title={`+${x.positive} / −${x.negative}`} />{m}</div>; })}</div>
+              <div className="mini" role="img" aria-label="Positive minus negative mood words per month">{MONTHS.map((m, i) => { const x = s.mood.byMonth[`${year}-${pad(i + 1)}`] || { positive: 0, negative: 0 }; const net = x.positive - x.negative; return <div key={m}><span className={net < 0 ? 'neg' : ''} style={{ height: `${Math.min(100, Math.abs(net) * 8)}%` }} title={`+${x.positive} / −${x.negative}`} />{m}</div>; })}</div>
               <p className="muted small">Blue: more positive words than negative that month. Red: the reverse.</p>
             </Card>
           </div>

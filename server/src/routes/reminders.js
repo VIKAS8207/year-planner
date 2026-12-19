@@ -2,7 +2,8 @@ import express from 'express';
 import { Reminder } from '../models.js';
 import { loadSuggestions } from '../reminders/suggestions.js';
 import { mirrorToApple } from '../reminders/apple.js';
-import { bad } from './util.js';
+import { buildIcs } from '../calendar/ics.js';
+import { bad, icsResponse } from './util.js';
 
 const PATCHABLE = ['text', 'dueAt', 'done', 'notify', 'notified'];
 const pick = (body, keys) => Object.fromEntries(keys.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
@@ -22,6 +23,13 @@ export function reminderRoutes() {
     if (!text) throw bad('Reminder text is empty');
     if (Number.isNaN(+dueAt)) throw bad('Give a valid due date');
     res.status(201).json(await Reminder.create({ text, dueAt, source: req.body.source === 'suggestion' ? 'suggestion' : 'manual', link: req.body.link, notify: req.body.notify !== false }));
+  });
+
+  // Open reminders as a calendar file: import it and your phone rings at the right time.
+  r.get('/reminders/export.ics', async (_req, res) => {
+    const open = await Reminder.find({ done: false }).sort({ dueAt: 1 }).limit(500).lean();
+    const events = open.map((x) => ({ uid: `${x._id}@yearreflector.local`, start: x.dueAt, summary: x.text, description: x.link?.type === 'plan' ? 'From a YearReflector plan' : 'YearReflector reminder' }));
+    icsResponse(res, buildIcs(events, { name: 'YearReflector reminders' }), 'reminders.ics');
   });
 
   r.get('/reminders/suggestions', async (_req, res) => res.json(await loadSuggestions()));

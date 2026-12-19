@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { api } from '../api.js';
+import { api, downloadIcs } from '../api.js';
 import { useAsync } from '../hooks.js';
-import { Async, Card, Chip, EmptyState, PageHeader } from '../components/ui.jsx';
+import { Async, Button, Card, Chip, EmptyState, PageHeader, Tabs } from '../components/ui.jsx';
+import { ExportIcon } from '../components/icons.js';
+import PlanList from '../ask/PlanList.jsx';
 import { useToast } from '../components/toast.jsx';
 
 const toLocalInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -59,11 +61,11 @@ export default function Reminders() {
 
   return (
     <>
-      <PageHeader title="Reminders" sub="Press ⌘K anywhere and type “remind me to…”. They notify while this app is open."><NotificationButton /></PageHeader>
+      <PageHeader title="Reminders" sub="Press ⌘K anywhere and type “remind me to…”. They notify while this app is open."><NotificationButton /><Button variant="ghost" onClick={() => downloadIcs('/reminders/export.ics', null, 'reminders.ics').catch((e) => toast(e.message, 'error'))}><ExportIcon aria-hidden="true" size={16} /> Export .ics</Button></PageHeader>
       <NewReminder onCreated={list.reload} />
       <Suggestions onAccepted={list.reload} />
-      <div className="tabs">{['open', 'done'].map((t) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t === 'open' ? 'Open' : 'Done'}</button>)}</div>
-      <Async state={list} isEmpty={(r) => !r.length} empty={<EmptyState title={tab === 'open' ? 'All clear' : 'Nothing completed yet'} />}>
+      <Tabs label="Reminder status" items={[{ value: 'open', label: 'Open' }, { value: 'done', label: 'Done' }, { value: 'plans', label: 'Plans' }]} value={tab} onChange={setTab} />
+      {tab === 'plans' ? <PlanList /> : <Async state={list} isEmpty={(r) => !r.length} empty={<EmptyState title={tab === 'open' ? 'All clear' : 'Nothing completed yet'} />}>
         {(items) => items.map((r) => (
           <div className="card row" key={r._id}>
             <input type="checkbox" checked={r.done} onChange={act(() => api.patch(`/reminders/${r._id}`, { done: !r.done }))} aria-label={`Mark "${r.text}" ${r.done ? 'not done' : 'done'}`} />
@@ -73,7 +75,7 @@ export default function Reminders() {
             <button className="ghost sm" onClick={act(() => api.del(`/reminders/${r._id}`))} aria-label={`Delete "${r.text}"`}>Delete</button>
           </div>
         ))}
-      </Async>
+      </Async>}
     </>
   );
 }

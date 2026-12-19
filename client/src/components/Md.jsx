@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { api, fmtDate, fmtTime } from '../api.js';
 import { Banner } from './ui.jsx';
+import { useDialogFocus } from '../hooks.js';
 
 // Turns [E12] / [V7, E3] into clickable footnote chips.
 const CITE = /\[((?:[EV]\d+|S)(?:\s*[,;]\s*(?:[EV]\d+|S))*)\]/g;
@@ -26,31 +27,36 @@ export function Md({ text, onCite }) {
 
 // Slide-in panel showing the real entry/event behind a citation.
 export function SourcePanel({ refId, onClose }) {
+  if (!refId) return null;
+  return <SourceDrawer refId={refId} onClose={onClose} />;
+}
+
+function SourceDrawer({ refId, onClose }) {
+  const ref = useDialogFocus(onClose, { trap: false });
   const [items, setItems] = useState(null);
   useEffect(() => {
     if (!refId || refId === 'S') { setItems(null); return; }
     setItems(undefined);
     api.get(`/refs?ids=${refId}`).then(setItems).catch(() => setItems([]));
   }, [refId]);
-  if (!refId) return null;
   const it = items?.[0];
   return (
-    <aside className="slideover">
+    <aside className="slideover" role="complementary" aria-label={`Source ${refId}`} ref={ref} tabIndex={-1}>
       <button className="ghost close" onClick={onClose}>Close</button>
-      <h3>Source {refId}</h3>
+      <h2>Source {refId}</h2>
       {refId === 'S' && <p className="muted">This number comes from the stats block computed locally from your imported data, with no AI involved.</p>}
       {items === undefined && <p className="muted">Loading…</p>}
       {items && !it && refId !== 'S' && <Banner>This id no longer exists (the source was deleted after the reflection was written).</Banner>}
       {it?.type === 'entry' && (<>
         <p className="muted">{fmtDate(it.timestamp)} · {it.sourceType}{it.meta?.dateGuessed ? ' · date guessed' : ''}</p>
-        <h4>{it.title}</h4>
+        <h3>{it.title}</h3>
         <p className="pre">{it.body}</p>
         <p>{(it.tags || []).map((t) => <span className="tag" key={t}>{t}</span>)}</p>
         <p className="muted small">{it.sourcePath}</p>
       </>)}
       {it?.type === 'event' && (<>
         <p className="muted">{fmtDate(it.start)} {it.allDay ? '· all day' : `· ${fmtTime(it.start)}–${fmtTime(it.end)}`}</p>
-        <h4>{it.summary}</h4>
+        <h3>{it.summary}</h3>
         {it.location && <p>{it.location}</p>}
         {it.description && <p className="pre">{it.description}</p>}
         <p className="muted small">{it.calendarName}{it.attendees?.length ? ` · ${it.attendees.length} attendees` : ''}</p>

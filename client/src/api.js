@@ -28,3 +28,20 @@ export const fmtTime = (d) => new Date(d).toLocaleTimeString('en', { hour: '2-di
 
 export const isoDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const photoUrl = (id, kind = 'thumb') => `/api/photos/${id}/${kind}`;
+
+// Saves a fetched file through the browser (used for .ics exports).
+export function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// POSTs JSON and downloads the text/calendar response.
+export async function downloadIcs(path, data, filename) {
+  const res = await fetch(`/api${path}`, { method: data ? 'POST' : 'GET', headers: { 'content-type': 'application/json' }, body: data && JSON.stringify(data) });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Export failed (${res.status})`);
+  downloadBlob(await res.blob(), filename);
+}

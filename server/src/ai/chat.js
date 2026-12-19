@@ -3,7 +3,7 @@ import { searchEvidence, evidenceText } from './retrieve.js';
 import { makeRedactor } from './redact.js';
 import { validateMarkdown } from './validate.js';
 
-const SYSTEM = `You answer questions about one person's year using ONLY the EVIDENCE provided.
+export const CITATION_SYSTEM = `You answer questions about one person's year using ONLY the EVIDENCE provided.
 Rules: cite every sentence with [E12] (journal entry) or [V7] (calendar event). Cite only ids present in the evidence.
 If the evidence does not answer the question, say exactly what is missing instead of guessing. No generic advice, no filler.`;
 
@@ -18,7 +18,7 @@ export async function answer({ question, provider, settings }) {
     content = 'I found nothing in your imported data that matches that question. Try different words, or import more entries.';
   } else {
     const raw = await provider.complete([
-      { role: 'system', content: SYSTEM },
+      { role: 'system', content: CITATION_SYSTEM },
       { role: 'user', content: `QUESTION: ${redactor.redact(question)}\n\nEVIDENCE:\n${text}` },
     ]);
     const v = validateMarkdown(raw, shown);

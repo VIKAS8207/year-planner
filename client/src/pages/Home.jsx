@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, fmtDay, photoUrl, isoDate } from '../api.js';
 import { useAsync } from '../hooks.js';
-import { Async, Card, Chip, EmptyState, PageHeader, Skeleton, StatCard } from '../components/ui.jsx';
+import { Async, Card, Chip, DarkBanner, EmptyState, PageHeader, Skeleton, StatCard } from '../components/ui.jsx';
 import { Lightbox } from '../components/Lightbox.jsx';
 import { PhotoStrip } from '../components/PhotoGrid.jsx';
 import YearOverview from './YearOverview.jsx';
+import AskBox from '../ask/AskBox.jsx';
+import { EntryIcon, EventIcon } from '../components/icons.js';
 
 const mondayOfThisWeek = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); d.setHours(0, 0, 0, 0); return d; };
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
@@ -49,8 +51,8 @@ function OnThisDay({ feed }) {
         <div className="year-block" key={y.year}>
           <h3>{new Date().getFullYear() - y.year === 1 ? 'One year ago' : `${new Date().getFullYear() - y.year} years ago`} · {y.year}</h3>
           {y.photos.length > 0 && <PhotoStrip photos={y.photos} onOpen={(i) => setOpen(photos.indexOf(y.photos[i]))} />}
-          {y.events.map((e) => <p key={e._id} className="muted small">📅 {e.summary}</p>)}
-          {y.entries.map((e) => <p key={e._id}>📝 {e.body.slice(0, 160)}{e.body.length > 160 ? '…' : ''}</p>)}
+          {y.events.map((e) => <p key={e._id} className="muted small"><EventIcon aria-hidden="true" size={14} /> {e.summary}</p>)}
+          {y.entries.map((e) => <p key={e._id}><EntryIcon aria-hidden="true" size={14} /> {e.body.slice(0, 160)}{e.body.length > 160 ? '…' : ''}</p>)}
         </div>
       ))}
       {open !== null && <Lightbox photos={photos} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
@@ -103,6 +105,7 @@ export default function Home() {
   return (
     <>
       <PageHeader title={`${greeting()}`} sub={fmtDay(new Date())}><HealthChips /></PageHeader>
+      <AskBox />
       <TodayStats year={year} />
       <div className="cols">
         <div>
@@ -114,7 +117,9 @@ export default function Home() {
       </div>
       <h2>Your {year}</h2>
       <YearOverview year={year} />
-      <p><Link to="/reflections"><button>Generate a reflection</button></Link></p>
+      <DarkBanner title="Turn your year into" accent="an honest reflection" sub="Every sentence is footnoted to a real entry, event or stat, or it is removed.">
+        <Link to="/reflections"><button>Generate a reflection</button></Link>
+      </DarkBanner>
     </>
   );
 }

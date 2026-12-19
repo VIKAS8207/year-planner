@@ -1,0 +1,26 @@
+/* The ONLY place design values are defined. See design/DESIGN.md. Components use var(--token), never raw values. */
+:root {
+  /* surfaces */
+  --canvas:#d9d9d9; --bg:#f2f2f2; --bg-deep:#ebebeb; --surface:#fff; --surface-2:#f7f7f7; --line:#e3e3e3;
+  /* ink */
+  --ink:#1c1c1e; --ink-2:#3a3a3c; --muted:#5f5f63; --on-dark:#f4f4f5; --on-dark-muted:#b4b4b8;
+  /* dark surfaces */
+  --charcoal:#2a2a2c; --charcoal-2:#3d3d40;
+  /* accents: orange is the brand. --orange is decorative/large text only; --orange-strong carries small text and white-on-fill */
+  --orange:#ff6a13; --orange-strong:#c2410c; --orange-tint:#ffe9db; --blue:#2f6bff; --green:#1fae1f; --green-strong:#177a17; --red:#d1242f;
+  --warn-bg:#fff4dc; --warn-ink:#7a4b00; --ok-bg:#e6f6e6; --err-bg:#fdecee; --info-bg:#eaf0ff;
+  /* type */
+  --font-display:"Anton","Impact","Haettenschweiler","Arial Narrow Bold",sans-serif;
+  --font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+  /* shape */
+  --r-control:12px; --r-pill:999px; --r-card:22px; --r-panel:32px;
+  /* depth */
+  --shadow-card:0 1px 0 #fff inset, 0 10px 30px rgba(0,0,0,.06);
+  --shadow-lift:0 1px 0 #fff inset, 0 16px 40px rgba(0,0,0,.12);
+  --shadow-pop:0 24px 60px rgba(0,0,0,.22);
+  --bevel-dark:inset 0 1px 0 rgba(255,255,255,.1), inset 0 -2px 6px rgba(0,0,0,.5);
+  --focus:0 0 0 3px var(--surface), 0 0 0 5px var(--blue);
+  /* spacing */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:40px; --s7:64px;
+  --nav-w:224px; --nav-w-collapsed:72px; --ease:180ms ease;
+}

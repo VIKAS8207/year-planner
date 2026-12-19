@@ -4,6 +4,7 @@ import { useAsync } from '../../hooks.js';
 import { Async, Card, EmptyState } from '../../components/ui.jsx';
 import { Lightbox } from '../../components/Lightbox.jsx';
 import { PhotoStrip } from '../../components/PhotoGrid.jsx';
+import { EntryIcon, EventIcon } from '../../components/icons.js';
 
 // "On this day" for any date (defaults to today), plus birthdays coming up around it.
 export default function Today() {
@@ -27,8 +28,8 @@ export default function Today() {
             {f.years.map((y) => (
               <Card key={y.year} title={`${y.year} · ${fmtDay(`${y.year}-${date.slice(5)}T12:00:00`)}`}>
                 {y.photos.length > 0 && <PhotoStrip photos={y.photos} onOpen={(i) => setOpen({ list: photos, i: photos.indexOf(y.photos[i]) })} />}
-                {y.events.map((e) => <p key={e._id}>📅 {e.summary}</p>)}
-                {y.entries.map((e) => <p key={e._id}>📝 <b>{e.title}</b> {e.body.slice(0, 200)}{e.body.length > 200 ? '…' : ''}</p>)}
+                {y.events.map((e) => <p key={e._id}><EventIcon aria-hidden="true" size={14} /> {e.summary}</p>)}
+                {y.entries.map((e) => <p key={e._id}><EntryIcon aria-hidden="true" size={14} /> <b>{e.title}</b> {e.body.slice(0, 200)}{e.body.length > 200 ? '…' : ''}</p>)}
               </Card>
             ))}
             {open && <Lightbox photos={open.list} index={open.i} onIndex={(i) => setOpen({ ...open, i })} onClose={() => setOpen(null)} onChanged={feed.reload} />}

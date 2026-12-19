@@ -26,3 +26,14 @@ export function assertCanGenerate({ settings, provider }) {
   if (provider.name === 'anthropic' && !settings.keys.anthropic) throw bad('No Anthropic API key. Add one in Settings, or switch to the demo/ollama provider.');
   if (provider.name === 'openai' && !settings.keys.openai) throw bad('No OpenAI API key. Add one in Settings, or switch provider.');
 }
+
+// A custom ?from=&to= window (used by Ask deep links), else the calendar year in ?year=. prevFrom is the same-length window before.
+export function periodRange(query) {
+  const from = query.from ? new Date(query.from) : null;
+  const to = query.to ? new Date(query.to) : null;
+  if (!from || !to || Number.isNaN(+from) || Number.isNaN(+to) || to <= from) return yearRange(query.year);
+  return { year: from.getFullYear(), from, to, prevFrom: new Date(from.getTime() - (to - from)) };
+}
+
+// A downloadable calendar file.
+export const icsResponse = (res, body, filename) => res.type('text/calendar; charset=utf-8').set('Content-Disposition', `attachment; filename="${filename}"`).send(body);

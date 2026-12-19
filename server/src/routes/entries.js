@@ -2,8 +2,8 @@ import express from 'express';
 import { Entry, CalEvent, Photo } from '../models.js';
 import { addManualEntry } from '../ingest/index.js';
 import { dateRange } from './util.js';
+import { escapeRegex } from '../lib/regex.js';
 
-const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const TIMELINE_LIMIT = 1500;
 
 export function entryRoutes() {
