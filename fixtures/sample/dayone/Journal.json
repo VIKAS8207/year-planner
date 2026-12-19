@@ -1,0 +1,73 @@
+{
+  "metadata": {
+    "version": "1.0"
+  },
+  "entries": [
+    {
+      "uuid": "D1-0",
+      "creationDate": "2026-02-03T15:45:00.000Z",
+      "text": "# Day One note 1\nStill tired but the launch is shipped. Grateful for the team.",
+      "tags": [
+        "dayone"
+      ],
+      "location": {
+        "placeName": "Home"
+      }
+    },
+    {
+      "uuid": "D1-1",
+      "creationDate": "2026-02-07T15:45:00.000Z",
+      "text": "# Day One note 2\nStill tired but the launch is shipped. Grateful for the team.",
+      "tags": [
+        "dayone"
+      ],
+      "location": {
+        "placeName": "Home"
+      }
+    },
+    {
+      "uuid": "D1-2",
+      "creationDate": "2026-02-11T15:45:00.000Z",
+      "text": "# Day One note 3\nStill tired but the launch is shipped. Grateful for the team.",
+      "tags": [
+        "dayone"
+      ],
+      "location": {
+        "placeName": "Home"
+      }
+    },
+    {
+      "uuid": "D1-3",
+      "creationDate": "2026-02-15T15:45:00.000Z",
+      "text": "# Day One note 4\nStill tired but the launch is shipped. Grateful for the team.",
+      "tags": [
+        "dayone"
+      ],
+      "location": {
+        "placeName": "Home"
+      }
+    },
+    {
+      "uuid": "D1-4",
+      "creationDate": "2026-02-19T15:45:00.000Z",
+      "text": "# Day One note 5\nStill tired but the launch is shipped. Grateful for the team.",
+      "tags": [
+        "dayone"
+      ],
+      "location": {
+        "placeName": "Home"
+      }
+    },
+    {
+      "uuid": "D1-5",
+      "creationDate": "2026-02-23T15:45:00.000Z",
+      "text": "# Day One note 6\nStill tired but the launch is shipped. Grateful for the team.",
+      "tags": [
+        "dayone"
+      ],
+      "location": {
+        "placeName": "Home"
+      }
+    }
+  ]
+}

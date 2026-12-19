@@ -1,0 +1,25 @@
+async function parse(res) {
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
+  return body;
+}
+export const api = {
+  get: (p) => fetch(`/api${p}`).then(parse),
+  post: (p, data) => fetch(`/api${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data || {}) }).then(parse),
+  put: (p, data) => fetch(`/api${p}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data || {}) }).then(parse),
+  del: (p) => fetch(`/api${p}`, { method: 'DELETE' }).then(parse),
+  upload: (p, files) => { const f = new FormData(); files.forEach((x) => f.append('files', x, x.webkitRelativePath || x.name)); return fetch(`/api${p}`, { method: 'POST', body: f }).then(parse); },
+};
+
+export async function runJob(jobId, onTick) {
+  for (;;) {
+    const j = await api.get(`/jobs/${jobId}`);
+    onTick?.(j);
+    if (j.status === 'done') return j.result;
+    if (j.status === 'error') throw new Error(j.error);
+    await new Promise((r) => setTimeout(r, 600));
+  }
+}
+
+export const fmtDate = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' });
+export const fmtTime = (d) => new Date(d).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
