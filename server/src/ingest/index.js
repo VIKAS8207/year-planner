@@ -1,31 +1,67 @@
 import path from 'node:path';
 import AdmZip from 'adm-zip';
-import { Entry, CalEvent, ImportLog, reserveRefs } from '../models.js';
+import { Entry, CalEvent, Listening, SearchQuery, ImportLog, reserveRefs } from '../models.js';
 import { parseIcs } from './ics.js';
 import { parseMarkdown, hashEntry } from './markdown.js';
 import { parseDayOne } from './dayone.js';
+import { looksLikeSpotify, parseSpotifyRows, parseSpotifyCsv } from './spotify.js';
+import { looksLikeTakeout, parseTakeoutRows, assertNotHtml } from './takeout.js';
+
+const CHUNK = 5000;
+// One row per importable collection: where it lives and which field dedupes it.
+const KINDS = [
+  { name: 'entries', Model: Entry, id: 'hash', refPrefix: 'E' },
+  { name: 'events', Model: CalEvent, id: 'key', refPrefix: 'V' },
+  { name: 'listens', Model: Listening, id: 'key' },
+  { name: 'searches', Model: SearchQuery, id: 'key' },
+];
+const chunks = (arr) => Array.from({ length: Math.ceil(arr.length / CHUNK) }, (_, i) => arr.slice(i * CHUNK, (i + 1) * CHUNK));
+
+// ---- parsing --------------------------------------------------------------
+function parseJson(buffer, name, res) {
+  const json = JSON.parse(buffer.toString('utf8'));
+  if (looksLikeSpotify(json)) {
+    const listens = parseSpotifyRows(json);
+    res.listens.push(...listens);
+    res.files.push({ name, kind: 'spotify', listens: listens.length });
+  } else if (looksLikeTakeout(json)) {
+    const searches = parseTakeoutRows(json);
+    res.searches.push(...searches);
+    res.files.push({ name, kind: 'takeout', searches: searches.length });
+  } else {
+    const entries = parseDayOne(json, { name });
+    if (!entries) throw new Error('Unrecognised JSON: expected a Day One export, Spotify streaming history, or Google Takeout search activity');
+    res.entries.push(...entries);
+    res.files.push({ name, kind: 'dayone', entries: entries.length });
+  }
+}
 
 // Dispatch uploaded files ({ name, buffer }) to the right parser. Zips are unpacked.
 export function parseUploads(files) {
-  const res = { entries: [], events: [], skipped: [], files: [] };
+  const res = { entries: [], events: [], listens: [], searches: [], skipped: [], files: [] };
   const handle = (name, buffer, mtime) => {
     const base = path.basename(name);
     const ext = path.extname(base).toLowerCase();
     if (base.startsWith('.') || name.includes('/.') || name.startsWith('__MACOSX')) return;
     try {
       if (ext === '.ics') {
-        const ev = parseIcs(buffer.toString('utf8'), { calendarName: base.replace(/\.ics$/i, '') });
-        res.events.push(...ev);
-        res.files.push({ name, kind: 'ics', events: ev.length });
+        const events = parseIcs(buffer.toString('utf8'), { calendarName: base.replace(/\.ics$/i, '') });
+        res.events.push(...events);
+        res.files.push({ name, kind: 'ics', events: events.length });
       } else if (['.md', '.markdown', '.txt'].includes(ext)) {
-        const en = parseMarkdown(buffer.toString('utf8'), { name, mtime });
-        res.entries.push(...en);
-        res.files.push({ name, kind: 'journal', entries: en.length });
+        const entries = parseMarkdown(buffer.toString('utf8'), { name, mtime });
+        res.entries.push(...entries);
+        res.files.push({ name, kind: 'journal', entries: entries.length });
       } else if (ext === '.json') {
-        const en = parseDayOne(JSON.parse(buffer.toString('utf8')), { name });
-        if (!en) throw new Error('JSON is not a Day One export');
-        res.entries.push(...en);
-        res.files.push({ name, kind: 'dayone', entries: en.length });
+        const text = buffer.toString('utf8');
+        assertNotHtml(text);
+        parseJson(buffer, name, res);
+      } else if (ext === '.csv') {
+        const listens = parseSpotifyCsv(buffer.toString('utf8'));
+        res.listens.push(...listens);
+        res.files.push({ name, kind: 'spotify', listens: listens.length });
+      } else if (ext === '.html') {
+        assertNotHtml(buffer.toString('utf8'));
       } else if (ext === '.zip') {
         for (const z of new AdmZip(buffer).getEntries()) {
           if (!z.isDirectory && !z.entryName.includes('.obsidian/')) handle(`${name}/${z.entryName}`, z.getData(), z.header.time);
@@ -42,46 +78,53 @@ export function parseUploads(files) {
   return res;
 }
 
-export function summarize(parsed, existingHashes = new Set(), existingKeys = new Set()) {
-  const seen = new Set();
-  const newEntries = parsed.entries.filter((e) => !existingHashes.has(e.hash) && !seen.has(e.hash) && seen.add(e.hash));
-  const seenK = new Set();
-  const newEvents = parsed.events.filter((e) => !existingKeys.has(e.key) && !seenK.has(e.key) && seenK.add(e.key));
-  return { newEntries, newEvents };
+// ---- dedupe against the database -----------------------------------------
+async function findFresh(parsed) {
+  const out = {};
+  for (const { name, Model, id } of KINDS) {
+    const unique = [...new Map(parsed[name].map((r) => [r[id], r])).values()];
+    const existing = new Set();
+    for (const ids of chunks(unique.map((r) => r[id]))) {
+      (await Model.find({ [id]: { $in: ids } }, id).lean()).forEach((d) => existing.add(d[id]));
+    }
+    out[name] = { found: parsed[name].length, fresh: unique.filter((r) => !existing.has(r[id])) };
+  }
+  return out;
 }
 
+const countsOf = (fresh) => Object.fromEntries(Object.entries(fresh).map(([k, v]) => [k, { found: v.found, new: v.fresh.length, duplicates: v.found - v.fresh.length }]));
+
 export async function previewImport(parsed) {
-  const [h, k] = await Promise.all([
-    Entry.find({ hash: { $in: parsed.entries.map((e) => e.hash) } }, 'hash').lean(),
-    CalEvent.find({ key: { $in: parsed.events.map((e) => e.key) } }, 'key').lean(),
-  ]);
-  const { newEntries, newEvents } = summarize(parsed, new Set(h.map((x) => x.hash)), new Set(k.map((x) => x.key)));
+  const fresh = await findFresh(parsed);
   return {
-    files: parsed.files, skipped: parsed.skipped,
-    entries: { found: parsed.entries.length, new: newEntries.length, duplicates: parsed.entries.length - newEntries.length },
-    events: { found: parsed.events.length, new: newEvents.length, duplicates: parsed.events.length - newEvents.length },
+    files: parsed.files,
+    skipped: parsed.skipped,
+    ...countsOf(fresh),
     guessedDates: parsed.entries.filter((e) => e.meta?.dateGuessed).length,
-    sample: newEntries.slice(0, 5).map((e) => ({ timestamp: e.timestamp, title: e.title, words: e.body.split(/\s+/).length })),
-    sampleEvents: newEvents.slice(0, 5).map((e) => ({ start: e.start, summary: e.summary })),
+    sample: fresh.entries.fresh.slice(0, 5).map((e) => ({ timestamp: e.timestamp, title: e.title, words: e.body.split(/\s+/).length })),
+    sampleEvents: fresh.events.fresh.slice(0, 5).map((e) => ({ start: e.start, summary: e.summary })),
   };
 }
 
 export async function commitImport(parsed, name = 'upload') {
-  const [h, k] = await Promise.all([
-    Entry.find({ hash: { $in: parsed.entries.map((e) => e.hash) } }, 'hash').lean(),
-    CalEvent.find({ key: { $in: parsed.events.map((e) => e.key) } }, 'key').lean(),
-  ]);
-  const { newEntries, newEvents } = summarize(parsed, new Set(h.map((x) => x.hash)), new Set(k.map((x) => x.key)));
-  const eRefs = await reserveRefs('E', newEntries.length);
-  const vRefs = await reserveRefs('V', newEvents.length);
-  if (newEntries.length) await Entry.insertMany(newEntries.map((e, i) => ({ ...e, ref: eRefs[i] })));
-  if (newEvents.length) await CalEvent.insertMany(newEvents.map((e, i) => ({ ...e, ref: vRefs[i] })));
+  const fresh = await findFresh(parsed);
+  const imported = {};
+  let duplicates = 0;
+  for (const { name: kind, Model, refPrefix } of KINDS) {
+    const rows = fresh[kind].fresh;
+    const refs = refPrefix ? await reserveRefs(refPrefix, rows.length) : [];
+    for (const [i, batch] of chunks(rows).entries()) {
+      await Model.insertMany(refPrefix ? batch.map((r, j) => ({ ...r, ref: refs[i * CHUNK + j] })) : batch, { ordered: false });
+    }
+    imported[kind] = rows.length;
+    duplicates += fresh[kind].found - rows.length;
+  }
   const log = await ImportLog.create({
-    kind: parsed.files.map((f) => f.kind).filter((v, i, a) => a.indexOf(v) === i).join('+') || 'none',
-    name, entryCount: newEntries.length, eventCount: newEvents.length,
-    skipped: parsed.skipped.length + (parsed.entries.length - newEntries.length) + (parsed.events.length - newEvents.length),
+    kind: [...new Set(parsed.files.map((f) => f.kind))].join('+') || 'none',
+    name, entryCount: imported.entries, eventCount: imported.events, listenCount: imported.listens, searchCount: imported.searches,
+    skipped: parsed.skipped.length + duplicates,
   });
-  return { imported: { entries: newEntries.length, events: newEvents.length }, log };
+  return { imported, log };
 }
 
 export async function addManualEntry({ title = '', body, timestamp, tags = [] }) {

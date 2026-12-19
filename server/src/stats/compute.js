@@ -144,6 +144,9 @@ export function statsToMarkdown(s) {
   L.push(`- **Journal:** ${j.entries} entries, ${j.words.toLocaleString('en')} words on ${j.activeDays} days; longest streak ${j.longestStreak} days, longest gap ${j.longestGapDays} days`);
   if (s.themes.words.length) L.push(`- **Top themes:** ${s.themes.words.slice(0, 8).map((t) => `${t.word} (${t.count})`).join(', ')}`);
   L.push(`- **Mood words:** ${s.mood.positive} positive vs ${s.mood.negative} negative`);
+  if (s.music) L.push(`- **Music:** ${s.music.hours} h over ${s.music.plays} plays; top artists ${s.music.topArtists.join(', ')}; ${s.music.lateNightShare}% played after midnight, ${s.music.skipRatio}% skipped`);
+  if (s.usage) L.push(`- **Screen time:** ${s.usage.hours} h tracked (${s.usage.coveragePct}% of days); top apps ${s.usage.topApps.join(', ')}${s.usage.deepWorkRatio === null ? '' : `; deep-work share ${s.usage.deepWorkRatio}%`}`);
+  if (s.searches) L.push(`- **Searches:** ${s.searches.total} queries; topics ${s.searches.topics.map((t) => `${t.topic} (${t.count})`).join(', ') || 'none detected'}; ${s.searches.lateNightShare}% after midnight`);
   if (s.halves.H1 && s.halves.H2) L.push(`- **H1 vs H2 meetings:** ${s.halves.H1.hours} h → ${s.halves.H2.hours} h; late-evening share ${s.halves.H1.lateShare}% → ${s.halves.H2.lateShare}%`);
   return L.join('\n');
 }

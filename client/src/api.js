@@ -6,6 +6,7 @@ async function parse(res) {
 export const api = {
   get: (p) => fetch(`/api${p}`).then(parse),
   post: (p, data) => fetch(`/api${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data || {}) }).then(parse),
+  patch: (p, data) => fetch(`/api${p}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data || {}) }).then(parse),
   put: (p, data) => fetch(`/api${p}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data || {}) }).then(parse),
   del: (p) => fetch(`/api${p}`, { method: 'DELETE' }).then(parse),
   upload: (p, files) => { const f = new FormData(); files.forEach((x) => f.append('files', x, x.webkitRelativePath || x.name)); return fetch(`/api${p}`, { method: 'POST', body: f }).then(parse); },
@@ -22,4 +23,8 @@ export async function runJob(jobId, onTick) {
 }
 
 export const fmtDate = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' });
+export const fmtDay = (d) => new Date(d).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' });
 export const fmtTime = (d) => new Date(d).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
+
+export const isoDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const photoUrl = (id, kind = 'thumb') => `/api/photos/${id}/${kind}`;

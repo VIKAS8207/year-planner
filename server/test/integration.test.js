@@ -1,22 +1,25 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, disconnect } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { FakeProvider } from '../src/ai/providers.js';
+import { stopWatching } from '../src/ingest/photos.js';
 
 const fx = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'sample');
-let base, server, fake = new FakeProvider();
+let base, server, ctx, fake = new FakeProvider();
 
 before(async () => {
   await connect({ dbName: 'yr_test' });
-  const app = createApp({ providerFor: () => fake, fixturesDir: fx });
+  const app = createApp({ providerFor: () => fake, fixturesDir: fx, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'yr-v1-')) });
+  ctx = app.locals.ctx;
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}/api`;
 });
-after(async () => { server?.close(); await disconnect(); });
+after(async () => { server?.close(); await stopWatching(ctx); await disconnect(); });
 
 const j = async (p, opts) => { const r = await fetch(base + p, opts); return { status: r.status, body: await r.json() }; };
 const post = (p, body) => j(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

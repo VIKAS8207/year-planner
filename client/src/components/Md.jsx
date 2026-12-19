@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { api, fmtDate, fmtTime } from './api.js';
-
-export function Banner({ kind = 'error', children }) {
-  return children ? <div className={`banner ${kind}`}>{children}</div> : null;
-}
+import { api, fmtDate, fmtTime } from '../api.js';
+import { Banner } from './ui.jsx';
 
 // Turns [E12] / [V7, E3] into clickable footnote chips.
-const linkCites = (md) => md.replace(/\[((?:[EV]\d+|S)(?:\s*[,;]\s*(?:[EV]\d+|S))*)\]/g, (_m, g) => g.split(/\s*[,;]\s*/).map((r) => `[${r}](cite:${r})`).join(''));
+const CITE = /\[((?:[EV]\d+|S)(?:\s*[,;]\s*(?:[EV]\d+|S))*)\]/g;
+const linkCites = (md) => md.replace(CITE, (_m, group) => group.split(/\s*[,;]\s*/).map((r) => `[${r}](cite:${r})`).join(''));
 
 export function Md({ text, onCite }) {
   return (
@@ -17,9 +15,9 @@ export function Md({ text, onCite }) {
         remarkPlugins={[remarkGfm]}
         urlTransform={(u) => u}
         components={{
-          a: ({ href, children }) => href?.startsWith('cite:')
+          a: ({ href, children }) => (href?.startsWith('cite:')
             ? <button className={`cite ${href === 'cite:S' ? 'stat' : ''}`} onClick={() => onCite?.(href.slice(5))} title={href === 'cite:S' ? 'From the locally computed stats block' : 'Show source'}>{children}</button>
-            : <a href={href} target="_blank" rel="noreferrer">{children}</a>,
+            : <a href={href} target="_blank" rel="noreferrer">{children}</a>),
         }}
       >{linkCites(text || '')}</ReactMarkdown>
     </div>
@@ -53,14 +51,10 @@ export function SourcePanel({ refId, onClose }) {
       {it?.type === 'event' && (<>
         <p className="muted">{fmtDate(it.start)} {it.allDay ? '· all day' : `· ${fmtTime(it.start)}–${fmtTime(it.end)}`}</p>
         <h4>{it.summary}</h4>
-        {it.location && <p>📍 {it.location}</p>}
+        {it.location && <p>{it.location}</p>}
         {it.description && <p className="pre">{it.description}</p>}
         <p className="muted small">{it.calendarName}{it.attendees?.length ? ` · ${it.attendees.length} attendees` : ''}</p>
       </>)}
     </aside>
   );
-}
-
-export function Stat({ label, value, sub }) {
-  return <div className="stat"><div className="v">{value}</div><div className="l">{label}</div>{sub && <div className="s">{sub}</div>}</div>;
 }

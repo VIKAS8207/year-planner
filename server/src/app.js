@@ -1,12 +1,15 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createApi } from './routes/api.js';
+import { createApi } from './routes/index.js';
+import { createSampler } from './usage/sampler.js';
 
-export function createApp({ providerFor, fixturesDir, clientDist } = {}) {
+export function createApp({ providerFor, fixturesDir, clientDist, dataDir = path.resolve('data'), fetchImpl = fetch, sampler = createSampler() } = {}) {
+  const ctx = { dataDir, fixturesDir, providerFor, fetchImpl, sampler, watchers: new Map() };
   const app = express();
+  app.locals.ctx = ctx;
   app.use(express.json({ limit: '5mb' }));
-  app.use('/api', createApi({ providerFor, fixturesDir }));
+  app.use('/api', createApi(ctx));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
   if (clientDist && fs.existsSync(path.join(clientDist, 'index.html'))) {

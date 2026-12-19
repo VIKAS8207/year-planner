@@ -2,6 +2,7 @@ import { Reflection } from '../models.js';
 import { computeStats, statsToMarkdown, blindSpotsToMarkdown, monthKey } from '../stats/compute.js';
 import { fetchRange, selectEvidence, evidenceText, intentText } from './retrieve.js';
 import { makeRedactor } from './redact.js';
+import { sourceStats } from '../stats/sources.js';
 import { validateMarkdown } from './validate.js';
 import { searchEvidence } from './retrieve.js';
 
@@ -71,9 +72,12 @@ export async function generateReflection({ kind, period, theme = '', provider, s
     throw Object.assign(new Error(kind === 'theme' ? `Nothing in ${label} matches "${theme}".` : `No journal entries or calendar events in ${label}. Import data first.`), { status: 422 });
   }
 
-  const stats = computeStats(entries, events, { from, to });
+  const baseStats = computeStats(entries, events, { from, to });
   const redactor = makeRedactor({ enabled: settings.redact, names: settings.redactNames });
   const R = redactor.redact;
+  // Music, screen time and searches join as locally computed [S] evidence.
+  const extra = await sourceStats({ from, to, settings, redact: R });
+  const stats = { ...baseStats, ...extra, blindSpots: [...baseStats.blindSpots, ...extra.blindSpots] };
   const allowed = new Set();
   const warnings = [];
   let stripped = 0;

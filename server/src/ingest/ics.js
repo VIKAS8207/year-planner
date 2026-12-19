@@ -1,6 +1,7 @@
 import ical from 'node-ical';
 
 const MAX_OCCURRENCES = 800;
+const DATE_ONLY_SKIP_MS = 18 * 36e5; // past any UTC/local midnight offset, before the next daily occurrence
 
 // .ics text -> plain event objects. Recurring events are expanded (bounded window).
 export function parseIcs(text, { calendarName = 'calendar', now = new Date() } = {}) {
@@ -32,7 +33,12 @@ export function parseIcs(text, { calendarName = 'calendar', now = new Date() } =
       const dur = end - start;
       const overrides = ev.recurrences || {};
       const ex = ev.exdate || {};
-      const occ = ev.rrule.between(start < windowStart ? windowStart : new Date(start.getTime() - 1), windowEnd, true).slice(0, MAX_OCCURRENCES);
+      // The rule's first date-only occurrence sits at UTC midnight, up to 14 h off local midnight, so
+      // use DTSTART itself for it and let the rule supply only the later ones.
+      const dateOnly = ev.datetype === 'date';
+      const ruleFrom = new Date(Math.max(+windowStart, dateOnly ? +start + DATE_ONLY_SKIP_MS : +start - 1));
+      const first = dateOnly && start >= windowStart ? [start] : [];
+      const occ = [...first, ...ev.rrule.between(ruleFrom, windowEnd, true)].slice(0, MAX_OCCURRENCES);
       for (const o of occ) {
         const dk = o.toISOString().slice(0, 10);
         if (ex[dk] || overrides[dk]) continue;
